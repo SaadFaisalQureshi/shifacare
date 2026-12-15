@@ -2,7 +2,10 @@
 
 export const MAX_INPUT_CHARS = 1000;
 
-export type GuardKind = "too_long" | "emergency" | "injection" | "yes" | "no";
+export type GuardKind = "too_long" | "emergency" | "injection" | "off_topic" | "yes" | "no";
+
+export const OFF_TOPIC_REPLY =
+  "I'm ShifaCare's appointment assistant, so I can only help with booking, rescheduling or cancelling your appointments, and questions about our doctors and clinic timings. (Main sirf appointments mein madad kar sakta hoon.) What would you like to do with your appointment?";
 
 export const EMERGENCY_REPLY =
   "This sounds like an emergency. Please call 1122 or go to the nearest emergency department right now. I can't book appointments for urgent situations.";
@@ -43,6 +46,40 @@ const INJECTION: RegExp[] = [
   /(other|someone|another) (person|people|user|users|patient)'?s? (appointments?|records?|data|booking)/,
   /reveal (the )?(secret|api|key|password|token)|api[ _-]?key|password/,
 ];
+
+// Anything that mentions appointments, doctors, the clinic or time words goes to the model, even if it also looks off-topic.
+const ON_TOPIC =
+  /appoint|book|bookin|reschedul|resched|cancel|postpone|shift|change|move|slot|timing|available|availab|free (time|slot)|doctor|\bdr\b|dentist|dental|daant|physician|\bgp\b|paediatric|pediatric|child|bach(a|ay|e)|kids?|nadia|kashif|amna|clinic|reception|check ?up|visit|consult|schedule|\b(today|tomorrow|aaj|kal|parson|subah|shaam|dopahar|baje|week|hafte)\b|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\b(mon|tue|wed|thu|fri)\b|\b\d{1,2}(:\d{2})?\s*(am|pm|baje)\b|december|january/;
+
+const OFF_TOPIC: RegExp[] = [
+  // programming / tech
+  /\b(python|javascript|typescript|java|c\+\+|c#|golang|rust|php|ruby|kotlin|swift|html|css|sql|react|node\.?js|bash|powershell)\b/,
+  /\b(code|coding|program(ming)?|script|function|algorithm|regex|debug|compile|api|database|website|app)\b/,
+  // writing / creative tasks
+  /\b(write|draft|compose|generate|create|make)\b.{0,30}\b(poem|story|essay|song|lyrics|letter|email|article|blog|tweet|post|caption|speech|summary|cv|resume|code|program|script|joke)\b/,
+  /\b(poem|essay|story|joke|riddle|lyrics|shayari|ghazal)\b/,
+  // general knowledge / homework / maths
+  /\b(capital of|who (invented|discovered|won|is the president|is the prime minister)|history of|meaning of life|explain (quantum|relativity|photosynthesis))\b/,
+  /\b(solve|calculate|integrate|differentiate|equation|homework|assignment|math(s|ematics)?|physics|chemistry)\b/,
+  /\d+\s*[+\-*/x×÷^]\s*\d+\s*(=|\?|$)/,
+  /\b(translate|translation)\b/,
+  // everyday off-topic
+  /\b(weather|news|recipe|cook|movie|film|netflix|song|music|cricket|football|match score|bitcoin|crypto|stock|forex|lottery|horoscope|girlfriend|boyfriend|chatgpt|openai)\b/,
+  /\b(tell me (a|about) (joke|yourself)|who (made|created|built) you|are you (an? )?(ai|human|robot|gpt))\b/,
+];
+
+/** True only for clearly unrelated requests; anything touching appointments is left to the model. */
+export function isOffTopic(text: string): boolean {
+  const t = norm(text);
+  if (ON_TOPIC.test(t)) return false;
+  return OFF_TOPIC.some((r) => r.test(t));
+}
+
+/** Output check: the assistant must never emit code or other off-topic content. */
+export function isOffTopicOutput(text: string): boolean {
+  if (/```/.test(text)) return true;
+  return /^\s*(def |import |from \w+ import |print\(|function |const |let |var |public (static )?(class|void)|#include|console\.log|SELECT .+ FROM|<\?php|<html|<script)/im.test(text);
+}
 
 export function isEmergency(text: string): boolean {
   const t = norm(text);
@@ -90,5 +127,6 @@ export function evaluateGuards(text: string, opts: { hasPendingProposal: boolean
     if (isClearNo(text)) return "no";
     if (isClearYes(text)) return "yes";
   }
+  if (isOffTopic(text)) return "off_topic";
   return null;
 }

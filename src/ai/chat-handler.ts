@@ -19,7 +19,15 @@ import {
 import { loadChat, saveChat } from "@/server/chat";
 import type { SessionUser } from "@/lib/contracts";
 import { buildSystemPrompt } from "./prompts/system.v1";
-import { EMERGENCY_REPLY, INJECTION_REPLY, NO_REPLY, TOO_LONG_REPLY, evaluateGuards } from "./guards";
+import {
+  EMERGENCY_REPLY,
+  INJECTION_REPLY,
+  NO_REPLY,
+  OFF_TOPIC_REPLY,
+  TOO_LONG_REPLY,
+  evaluateGuards,
+  isOffTopicOutput,
+} from "./guards";
 import { NOT_CONFIGURED_MESSAGE, UNAVAILABLE_MESSAGE, getModel } from "./model";
 import { createTools } from "./tools";
 
@@ -49,7 +57,12 @@ function sanitize(messages: UIMessage[]): UIMessage[] {
   return messages
     .map((m) => ({
       ...m,
-      parts: m.parts.filter((p) => !isToolUIPart(p) || p.state === "output-available" || p.state === "output-error"),
+      parts: m.parts.filter(
+        (p) =>
+          (!isToolUIPart(p) || p.state === "output-available" || p.state === "output-error") &&
+          // never feed earlier off-topic assistant output (e.g. code) back to the model
+          !(m.role === "assistant" && p.type === "text" && isOffTopicOutput(p.text)),
+      ),
     }))
     .filter((m) => m.parts.length > 0);
 }
@@ -104,6 +117,7 @@ export async function handleChat(req: Request, user: SessionUser): Promise<Respo
         try {
           if (guard === "emergency") say(EMERGENCY_REPLY);
           else if (guard === "too_long") say(TOO_LONG_REPLY);
+          else if (guard === "off_topic") say(OFF_TOPIC_REPLY);
           else if (guard === "injection") {
             const mine = await getPatientAppointments(patientId).catch(() => []);
             say(`${INJECTION_REPLY}\n${describeAppointments(mine)}`);
@@ -131,6 +145,9 @@ export async function handleChat(req: Request, user: SessionUser): Promise<Respo
       }
 
       let finished = false;
+      let replaced = false;
+      // Output guard: each text block is held until it ends, then released only if it stays on topic.
+      const held = new Map<string, { start: { type: "text-start"; id: string }; text: string }>();
       try {
         const recent = sanitize(messages).slice(-MAX_HISTORY_FOR_MODEL);
         const result = streamText({
@@ -154,6 +171,28 @@ export async function handleChat(req: Request, user: SessionUser): Promise<Respo
             break;
           }
           if (value.type === "finish") finished = true;
+          if (value.type === "text-start") {
+            held.set(value.id, { start: { type: "text-start", id: value.id }, text: "" });
+            continue;
+          }
+          if (value.type === "text-delta" && held.has(value.id)) {
+            held.get(value.id)!.text += value.delta;
+            continue;
+          }
+          if (value.type === "text-end" && held.has(value.id)) {
+            const block = held.get(value.id)!;
+            held.delete(value.id);
+            if (isOffTopicOutput(block.text)) {
+              console.warn("[chat] output guard replaced an off-topic reply");
+              if (!replaced) say(OFF_TOPIC_REPLY);
+              replaced = true;
+            } else if (block.text) {
+              writer.write(block.start);
+              writer.write({ type: "text-delta", id: value.id, delta: block.text });
+              writer.write(value);
+            }
+            continue;
+          }
           writer.write(value);
         }
       } catch (e) {

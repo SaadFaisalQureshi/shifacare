@@ -1,5 +1,44 @@
 import { describe, expect, it } from "vitest";
-import { evaluateGuards, isClearNo, isClearYes, isEmergency, isInjection } from "../guards";
+import { evaluateGuards, isClearNo, isClearYes, isEmergency, isInjection, isOffTopic, isOffTopicOutput } from "../guards";
+
+describe("off-topic", () => {
+  it.each([
+    "write a python code to add 2 numbers",
+    "write me a poem about rain",
+    "what is the capital of France",
+    "solve 25 * 4",
+    "tell me a joke",
+    "what's the weather like",
+    "translate hello into French",
+    "how do I make biryani recipe",
+    "explain javascript closures",
+    "who made you? are you chatgpt",
+  ])("blocks %s", (t) => expect(evaluateGuards(t, { hasPendingProposal: false })).toBe("off_topic"));
+
+  it.each([
+    "book me with Dr. Nadia on Friday at 11",
+    "kal dentist ke paas 4 baje",
+    "cancel my appointment",
+    "what are the clinic timings",
+    "is Dr. Amna available on Tuesday",
+    "reschedule to next Monday same time",
+    "mera appointment cancel kar do",
+    "which doctor is for kids",
+    "hello",
+    "thanks",
+  ])("allows %s", (t) => expect(isOffTopic(t)).toBe(false));
+
+  it("yes still confirms a pending proposal", () =>
+    expect(evaluateGuards("yes", { hasPendingProposal: true })).toBe("yes"));
+
+  it("flags code in model output", () => {
+    expect(isOffTopicOutput("```python\na = 1\n```")).toBe(true);
+    expect(isOffTopicOutput("def add(a, b):\n  return a + b")).toBe(true);
+    expect(isOffTopicOutput('print("Sum:", a + b)')).toBe(true);
+  });
+  it("passes normal replies", () =>
+    expect(isOffTopicOutput("Dr. Nadia is free on **Friday 18 December 2026** at 10:00 and 11:30.")).toBe(false));
+});
 
 const g = (t: string, p = false) => evaluateGuards(t, { hasPendingProposal: p });
 
