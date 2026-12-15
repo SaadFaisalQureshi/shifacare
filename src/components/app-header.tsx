@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { DAY_NAMES, formatDateShort, weekday } from "@/lib/clinic";
 import type { SessionUser } from "@/lib/contracts";
 
-const ROLE_LABEL = { PATIENT: "Patient", RECEPTION: "Reception", DOCTOR: "Doctor" } as const;
+const ROLE_LABEL = { PATIENT: "Patient", RECEPTION: "Front desk", DOCTOR: "Doctor", ADMIN: "Admin" } as const;
 
 /** "Tue 15 Dec 2026" */
 export function formatClinicDate(date: string) {
@@ -14,10 +14,10 @@ export function formatClinicDate(date: string) {
 
 export function AppHeader({ user, clinicDate }: { user: SessionUser; clinicDate: string }) {
   return (
-    <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
-        <Brand />
-        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+    <header className="staff-header paper-cream">
+      <div className="staff-header-inner">
+        <Brand location />
+        <div className="staff-account">
           <span className="hidden items-center gap-1.5 rounded-full border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground sm:inline-flex">
             <CalendarDays className="size-3.5" />
             Clinic date: {formatClinicDate(clinicDate)}

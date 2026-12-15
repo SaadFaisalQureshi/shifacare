@@ -1,0 +1,661 @@
+/* The clinic foldout */
+:root {
+  --clinic-ink: #102354;
+  --clinic-blue: #142e80;
+  --clinic-cream: #fff0ce;
+  --clinic-coral: #f69a8f;
+  --clinic-grain: url("/paper-grain.png");
+}
+
+:root:not(.dark) {
+  --background: #fff7e6;
+  --foreground: var(--clinic-ink);
+  --card: #fffaef;
+  --card-foreground: var(--clinic-ink);
+  --popover: #fffaef;
+  --popover-foreground: var(--clinic-ink);
+  --primary: #173681;
+  --primary-foreground: #fff4d8;
+  --secondary: #f8e9c9;
+  --secondary-foreground: var(--clinic-ink);
+  --muted: #f0e6d2;
+  --muted-foreground: #555c72;
+  --accent: #f8d8cb;
+  --accent-foreground: var(--clinic-ink);
+  --destructive: #a32629;
+  --border: #dcccad;
+  --input: #b7a98e;
+  --ring: #4764ad;
+}
+
+.paper-cream {
+  color: var(--clinic-ink);
+  background: var(--clinic-grain), radial-gradient(ellipse at 25% 15%, #fff3d7, #f7dfad);
+}
+
+.paper-blue {
+  color: var(--clinic-cream);
+  background: var(--clinic-grain), radial-gradient(ellipse at 68% 18%, #1e3d92, var(--clinic-blue) 57%, #102467);
+}
+
+.paper-coral {
+  color: var(--clinic-ink);
+  background: var(--clinic-grain), radial-gradient(ellipse at 12% 16%, #ffada1, var(--clinic-coral) 60%, #ee8679);
+}
+
+.paper-fold {
+  position: relative;
+  isolation: isolate;
+}
+
+.paper-fold::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  background:
+    linear-gradient(179deg, transparent 32%, #080e2424 33%, #fff9db19 33.25%, transparent 35%),
+    linear-gradient(1deg, transparent 47%, #070d211c 48%, #fff7dd20 48.3%, transparent 50%),
+    linear-gradient(135deg, transparent 75%, #fff7dc14 75.2%, #13122a1a 75.9%, transparent 78%),
+    linear-gradient(85deg, transparent 46%, #080e241b 48.5%, #fff9db0e 49%, transparent 52%),
+    linear-gradient(90deg, #070e2d46, #fff6dd25 2px, transparent 14px, transparent calc(100% - 12px), #090d2633);
+}
+
+.clinic-foldout {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: minmax(0, 30.5fr) minmax(0, 47.6fr) minmax(0, 21.9fr);
+}
+
+.clinic-cover {
+  position: relative;
+  isolation: isolate;
+  padding: clamp(1.5rem, 2.4vw, 3rem) clamp(1.25rem, 3.55vw, 4.5rem);
+}
+
+.clinic-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .38em;
+  font-size: clamp(1.45rem, 2.38vw, 2.9rem);
+  letter-spacing: -.045em;
+  line-height: .95;
+  white-space: nowrap;
+}
+
+.clinic-wordmark strong,
+.clinic-wordmark span {
+  display: block;
+}
+
+.clinic-wordmark strong {
+  font-weight: 800;
+}
+
+.clinic-wordmark span {
+  margin-top: .06em;
+  font-size: .64em;
+  font-weight: 680;
+  letter-spacing: -.025em;
+}
+
+.clinic-location {
+  margin-left: .65em;
+  border-left: 1px solid currentColor;
+  padding: .42em 0 .42em .8em;
+  font-size: .59em;
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+
+.clinic-art {
+  position: absolute;
+  z-index: -1;
+  inset: clamp(4.5rem, 6.55vw, 7.5rem) 0 0;
+  container-type: size;
+  overflow: hidden;
+}
+
+.clinic-art::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background-image: url("/clinic-foldout.webp");
+  background-size: max(328.1%, 201.4cqh) auto;
+  background-position: left bottom;
+  background-repeat: no-repeat;
+  mask-image: linear-gradient(transparent, black 2%);
+}
+
+.patient-assistant {
+  min-width: 0;
+  padding: clamp(1.25rem, 2.3vw, 2.75rem) clamp(1.5rem, 2.7vw, 3.5rem) 1.5rem;
+}
+
+.patient-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .75rem;
+  min-height: 2.25rem;
+  font-size: clamp(.9rem, 1.65vw, 1.9rem);
+  font-weight: 550;
+  letter-spacing: -.03em;
+}
+
+.patient-toolbar time {
+  white-space: nowrap;
+}
+
+.paper-signout {
+  min-height: 2.25rem;
+  min-width: 2.25rem;
+  border-color: #fff0ce70;
+  background: #fff0ce0d;
+  color: var(--clinic-cream);
+}
+
+.paper-signout:hover {
+  background: var(--clinic-cream);
+  color: var(--clinic-ink);
+}
+
+.paper-signout span {
+  display: none;
+}
+
+.patient-greeting {
+  margin: clamp(1.25rem, 2.5vh, 2.25rem) 0 clamp(.95rem, 3.15vh, 2rem);
+}
+
+.patient-greeting h1,
+.login-main h1 {
+  font-size: clamp(4.5rem, min(9.15vw, 16.1vh), 12rem);
+  font-weight: 850;
+  line-height: .89;
+  letter-spacing: -.07em;
+  overflow-wrap: anywhere;
+}
+
+.patient-greeting p,
+.login-intro {
+  margin-top: clamp(.75rem, 1.7vh, 1.15rem);
+  font-size: clamp(1.65rem, min(2.95vw, 5.2vh), 3.8rem);
+  line-height: 1.1;
+  letter-spacing: -.045em;
+}
+
+.patient-composer {
+  display: grid;
+  justify-items: end;
+  gap: clamp(.9rem, 3vh, 1.75rem);
+}
+
+.patient-composer textarea {
+  width: 100%;
+  min-height: clamp(9rem, 31.7vh, 23rem);
+  padding: clamp(1rem, 1.75vw, 2rem);
+  border: 1px solid #fff1d4;
+  border-radius: clamp(1rem, 1.75vw, 2rem);
+  background: var(--clinic-grain), #fff4df;
+  color: var(--clinic-ink);
+  font-size: clamp(1.1rem, 1.95vw, 2.15rem);
+  line-height: 1.35;
+  letter-spacing: -.025em;
+  resize: vertical;
+}
+
+.patient-composer textarea::placeholder {
+  color: #555b74;
+}
+
+.patient-composer textarea:focus-visible,
+.patient-examples summary:focus-visible,
+.appointments-heading button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.patient-composer textarea:focus-visible {
+  outline-color: var(--clinic-cream);
+}
+
+.patient-send {
+  height: clamp(3.15rem, 9vh, 5.5rem);
+  min-width: clamp(8rem, 15vw, 18.5rem);
+  justify-content: center;
+  gap: .52em;
+  border-radius: 999px;
+  background: var(--clinic-grain), var(--clinic-cream);
+  color: var(--clinic-blue);
+  font-size: clamp(1.35rem, 2.55vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -.04em;
+}
+
+.patient-send:hover {
+  background: #fff8e8;
+}
+
+.patient-send:disabled {
+  opacity: .9;
+}
+
+.patient-send svg:not([class*="size-"]) {
+  width: 1.08em;
+  height: 1.08em;
+  stroke-width: 2.5;
+}
+
+.patient-examples {
+  width: fit-content;
+  max-width: 100%;
+  margin-top: .3rem;
+  font-size: .85rem;
+}
+
+.patient-examples summary {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 2.5rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.patient-examples summary::-webkit-details-marker {
+  display: none;
+}
+
+.patient-examples summary svg {
+  width: 1rem;
+}
+
+.patient-examples[open] svg {
+  rotate: 180deg;
+}
+
+.patient-examples > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.patient-examples button {
+  max-width: 100%;
+  height: auto;
+  min-height: 2rem;
+  color: var(--clinic-ink);
+  white-space: normal;
+  text-align: left;
+}
+
+.patient-chat-active .patient-greeting h1 {
+  font-size: clamp(2.5rem, 5vw, 5rem);
+}
+
+.patient-transcript {
+  position: relative;
+  max-height: max(17rem, calc(100dvh - 19rem));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  border: 1px solid #fff7e6;
+  border-radius: 1.3rem;
+  background: var(--clinic-grain), #fff7e6;
+  color: var(--clinic-ink);
+  padding: clamp(.85rem, 2vw, 1.5rem);
+  scrollbar-color: #a3967c transparent;
+}
+
+.patient-transcript > * + * {
+  margin-top: .9rem;
+}
+
+.patient-chat-active .patient-composer {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: .6rem;
+  margin-top: .75rem;
+}
+
+.patient-chat-active .patient-composer textarea {
+  min-height: 3.1rem;
+  padding: .65rem .9rem;
+  font-size: 1rem;
+}
+
+.patient-chat-active .patient-send {
+  height: 3.1rem;
+  min-width: 0;
+  padding-inline: 1rem;
+  font-size: 1rem;
+}
+
+.patient-appointments {
+  min-width: 0;
+  padding: clamp(3.6rem, 7.2vw, 9rem) clamp(.9rem, 1.75vw, 2.25rem) 2rem;
+}
+
+.appointments-heading,
+.clinic-hours h2 {
+  font-size: clamp(1.65rem, 3.13vw, 4rem);
+  font-weight: 850;
+  line-height: 1;
+  letter-spacing: -.075em;
+}
+
+.appointments-heading button {
+  display: none;
+}
+
+.appointment-list {
+  display: grid;
+  gap: .7rem;
+  margin-top: clamp(1.4rem, 5.1vw, 6rem);
+}
+
+.appointment-count {
+  padding-inline: .35em;
+  font-size: clamp(1.1rem, 2.15vw, 2.5rem);
+  line-height: 1.2;
+  letter-spacing: -.045em;
+}
+
+.appointment-list article {
+  border-color: #783e3d38;
+}
+
+.login-main {
+  min-width: 0;
+  padding: clamp(2rem, 6.4vh, 5rem) clamp(1.5rem, 4vw, 5rem) 2rem;
+}
+
+.login-main h1 {
+  font-size: clamp(4rem, min(7.2vw, 13vh), 9rem);
+}
+
+.login-intro {
+  margin-bottom: clamp(1.25rem, 3vh, 2rem);
+  font-size: clamp(1.15rem, 1.9vw, 1.8rem);
+}
+
+.login-controls {
+  max-width: 32rem;
+}
+
+.login-form {
+  display: grid;
+  gap: 1rem;
+  border-radius: 1.5rem;
+  padding: clamp(1rem, 2.1vw, 2rem);
+}
+
+.login-form input {
+  background: var(--card);
+}
+
+.login-form button[type="submit"] {
+  justify-content: space-between;
+  border-radius: 999px;
+  padding-inline: 1rem;
+}
+
+.login-demos {
+  margin-top: 1.2rem;
+}
+
+.login-demos button {
+  color: var(--clinic-ink);
+}
+
+.clinic-hours {
+  min-width: 0;
+  padding: clamp(3.5rem, 7vw, 8rem) clamp(1.1rem, 2vw, 2.5rem) 2rem;
+}
+
+.clinic-hours ul {
+  display: grid;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.clinic-hours li {
+  border-top: 1px solid #10235460;
+  padding-top: .85rem;
+}
+
+.staff-page {
+  min-height: 100dvh;
+  background: var(--clinic-grain), #fff7e6;
+}
+
+.staff-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid #10235426;
+}
+
+.staff-header-inner,
+.staff-dashboard {
+  width: min(100%, 92rem);
+  margin-inline: auto;
+}
+
+.staff-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  min-height: 4.4rem;
+  padding: .65rem clamp(1rem, 3vw, 3rem);
+}
+
+.staff-header .clinic-brand {
+  font-size: clamp(1.25rem, 2.7vw, 1.9rem);
+}
+
+.staff-account {
+  display: flex;
+  align-items: center;
+  gap: clamp(.35rem, 1vw, .85rem);
+}
+
+.staff-dashboard {
+  display: grid;
+  gap: clamp(1rem, 2.15vw, 2rem);
+  padding: clamp(1rem, 3vw, 3rem);
+}
+
+.staff-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.25rem;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  padding: clamp(1.25rem, 3vw, 3rem);
+}
+
+.staff-hero h1 {
+  font-size: clamp(2.6rem, 5.75vw, 6.5rem);
+  font-weight: 850;
+  letter-spacing: -.075em;
+  line-height: .94;
+}
+
+.staff-hero p {
+  margin-top: .75rem;
+  font-size: clamp(1rem, 1.45vw, 1.4rem);
+}
+
+.staff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+}
+
+.staff-actions button {
+  color: var(--clinic-ink);
+}
+
+.staff-reset {
+  background: #ffab9e;
+}
+
+.staff-reset:hover {
+  background: #ffd0bf;
+}
+
+.staff-stat {
+  border: 1px solid #10235426;
+  border-radius: 1rem;
+  padding: clamp(.65rem, 1.5vw, 1.25rem);
+}
+
+.staff-schedule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 26%);
+  align-items: start;
+  gap: clamp(1rem, 2vw, 1.75rem);
+}
+
+.staff-schedule-title,
+.staff-history h2 {
+  font-size: clamp(1.4rem, 2.2vw, 2.15rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -.055em;
+}
+
+.staff-history {
+  overflow: hidden;
+  border: 1px solid #10235426;
+  border-radius: 1rem;
+}
+
+.staff-history > div:first-child {
+  border-color: #10235438;
+}
+
+@media (min-width: 75rem) {
+  .staff-history {
+    position: sticky;
+    top: 5.5rem;
+  }
+}
+
+@media (max-width: 74.999rem) {
+  .staff-schedule {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 63.999rem) {
+  .clinic-foldout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+  }
+
+  .clinic-cover {
+    min-height: 5.25rem;
+    padding: 1.25rem clamp(1rem, 4vw, 2.5rem);
+  }
+
+  .clinic-brand {
+    font-size: clamp(1.45rem, 3.8vw, 2.4rem);
+  }
+
+  .clinic-art {
+    inset: 0 0 0 auto;
+    width: 31%;
+  }
+
+  .clinic-art::before {
+    mask-image: linear-gradient(90deg, transparent 4%, black 45%);
+  }
+
+  .patient-assistant,
+  .login-main {
+    padding: 1.15rem clamp(1rem, 5vw, 3rem) 1.3rem;
+  }
+
+  .patient-toolbar {
+    justify-content: space-between;
+  }
+
+  .patient-greeting h1,
+  .login-main h1 {
+    font-size: clamp(4rem, 12vw, 7rem);
+  }
+
+  .patient-greeting p {
+    font-size: clamp(1.6rem, 4.5vw, 2.8rem);
+  }
+
+  .patient-composer textarea {
+    min-height: clamp(8rem, 22dvh, 14rem);
+  }
+
+  .patient-chat-active .patient-composer textarea {
+    min-height: 3.1rem;
+  }
+
+  .patient-appointments,
+  .clinic-hours {
+    padding: 1rem clamp(1rem, 5vw, 3rem) 1.3rem;
+  }
+
+  .appointments-heading > span {
+    display: none;
+  }
+
+  .appointments-heading button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem;
+    min-height: 2.75rem;
+    width: 100%;
+    border-radius: .3rem;
+    text-align: left;
+  }
+
+  .appointment-list[data-open="false"] {
+    display: none;
+  }
+
+  .appointment-list {
+    margin-top: .8rem;
+  }
+
+  .appointment-count {
+    padding-inline: 0;
+  }
+
+  .login-main {
+    padding-top: clamp(2rem, 5vh, 4rem);
+    padding-bottom: 1.7rem;
+  }
+
+  .clinic-hours ul {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    margin-top: 1rem;
+  }
+}
+
+@media (max-width: 35rem) {
+  .staff-header .clinic-location {
+    display: none;
+  }
+}
+
+@media (max-width: 23rem) {
+  .clinic-cover .clinic-location {
+    display: none;
+  }
+}

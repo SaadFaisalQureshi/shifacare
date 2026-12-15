@@ -32,11 +32,9 @@ function ago(updatedAt: number | null, now: number) {
 export function ReceptionDashboard({
   canReset,
   lockedDoctorId,
-  clinicDate,
 }: {
   canReset: boolean;
   lockedDoctorId: string | null;
-  clinicDate: string;
 }) {
   const [doctorId, setDoctorId] = useState(lockedDoctorId ?? "");
   const [date, setDate] = useState("");
@@ -63,7 +61,6 @@ export function ReceptionDashboard({
     if (prev) {
       const changed = appointments.filter((a) => prev.get(a.id) !== a.updatedAt).map((a) => a.id);
       if (changed.length) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         setFreshAppts(new Set(changed));
         setTimeout(() => setFreshAppts(new Set()), 2600);
       }
@@ -109,14 +106,14 @@ export function ReceptionDashboard({
   const filtered = !!date || (!lockedDoctorId && !!doctorId);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="staff-dashboard">
+      <div className="staff-hero paper-blue paper-fold">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{lockedDoctorId ? "My schedule" : "Reception desk"}</h1>
-          <p className="text-sm text-muted-foreground">Live view of appointments and every change patients make.</p>
+          <h1>{lockedDoctorId ? "My schedule" : "Reception desk"}</h1>
+          <p>Live appointments and schedule changes.</p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground" aria-live="polite">
+        <div className="staff-actions">
+          <span className="text-xs" aria-live="polite">
             {error ? "Connection problem, retrying…" : ago(updatedAt, now)}
           </span>
           <Button variant="outline" size="sm" onClick={() => void refresh()} aria-label="Refresh">
@@ -124,7 +121,7 @@ export function ReceptionDashboard({
             Refresh
           </Button>
           {canReset && (
-            <Button variant="destructive" size="sm" onClick={() => setConfirmOpen(true)}>
+            <Button variant="destructive" size="sm" className="staff-reset" onClick={() => setConfirmOpen(true)}>
               <RotateCcw />
               Reset demo data
             </Button>
@@ -134,8 +131,9 @@ export function ReceptionDashboard({
 
       <StatTiles appointments={appointments} history={history}  />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+      <div className="staff-schedule">
         <section className="min-w-0 space-y-4">
+          <h2 className="staff-schedule-title">Appointments</h2>
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-3 shadow-sm">
             <select
               aria-label="Filter by doctor"

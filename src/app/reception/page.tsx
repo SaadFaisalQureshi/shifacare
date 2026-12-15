@@ -12,13 +12,12 @@ export default async function ReceptionPage() {
   if (user.role !== "RECEPTION" && user.role !== "DOCTOR") redirect("/patient");
   const clinicDate = clinicNow().date;
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="staff-page">
       <AppHeader user={user} clinicDate={clinicDate} />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+      <main>
         <ReceptionDashboard
           canReset={user.role === "RECEPTION"}
           lockedDoctorId={user.role === "DOCTOR" ? (user.doctorId ?? null) : null}
-          clinicDate={clinicDate}
         />
       </main>
     </div>

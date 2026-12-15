@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { ArrowUp, Check, HeartPulse, Loader2, RotateCcw, TriangleAlert } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, HeartPulse, Loader2, RotateCcw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { describeToolCall } from "@/ai/progress";
 import type { ProposalCard, SlotSuggestion } from "@/lib/contracts";
@@ -71,9 +71,10 @@ export function Chat({ firstName }: { firstName: string }) {
   const { messages, setMessages, sendMessage, regenerate, status, error, clearError } = useChat({ transport });
   const [input, setInput] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const transcriptRef = useRef<HTMLDivElement>(null);
   const prevStatus = useRef(status);
   const busy = status === "submitted" || status === "streaming";
+  const hasConversation = messages.length > 0 || busy || !!error;
 
   // Load persisted history once.
   useEffect(() => {
@@ -97,7 +98,8 @@ export function Chat({ firstName }: { firstName: string }) {
   }, [status]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const transcript = transcriptRef.current;
+    if (transcript) transcript.scrollTop = transcript.scrollHeight;
   }, [messages, status, error]);
 
   const send = useCallback(
@@ -219,31 +221,13 @@ export function Chat({ firstName }: { firstName: string }) {
   }
 
   return (
-    <section aria-label="Chat with the clinic assistant" className="flex h-[calc(100dvh-14rem)] min-h-[28rem] flex-col overflow-hidden rounded-2xl border bg-card shadow-sm lg:h-[calc(100dvh-8.5rem)]">
-      <div className="flex-1 space-y-4 overflow-y-auto px-3 py-4 sm:px-5" aria-live="polite">
-        {messages.length === 0 && (
-          <div className="animate-in fade-in slide-in-from-bottom-2 mx-auto flex max-w-xl flex-col items-center px-2 pt-6 text-center duration-500">
-            <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-              <HeartPulse className="size-7" aria-hidden />
-            </div>
-            <h2 className="text-xl font-semibold tracking-tight">{historyLoaded ? `Hello ${firstName}, how can I help?` : "Loading your conversation…"}</h2>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              Book, move or cancel appointments in plain English or Roman Urdu. You always confirm before anything changes.
-            </p>
-            <div className="mt-6 grid w-full gap-2 sm:grid-cols-2">
-              {EXAMPLES.map((ex) => (
-                <button
-                  key={ex}
-                  type="button"
-                  onClick={() => send(ex)}
-                  className="min-h-12 rounded-xl border bg-background px-3.5 py-2.5 text-left text-sm transition hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]"
-                >
-                  {ex}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+    <section aria-label="Chat with the clinic assistant" className={`patient-chat${hasConversation ? " patient-chat-active" : ""}`}>
+      <div className="patient-greeting">
+        <h1>Hello,{hasConversation ? " " : <br />}{firstName}.</h1>
+        {!hasConversation && <p>How can I help?</p>}
+      </div>
+      {!historyLoaded && <p role="status" className="sr-only">Loading your conversation…</p>}
+      <div ref={transcriptRef} className="patient-transcript" role="log" aria-label="Conversation" hidden={!hasConversation}>
 
         {messages.map((m) =>
           m.role === "user" ? (
@@ -288,27 +272,37 @@ export function Chat({ firstName }: { firstName: string }) {
             </Button>
           </div>
         )}
-        <div ref={bottomRef} />
       </div>
 
-      <form onSubmit={onSubmit} className="flex items-end gap-2 border-t bg-background/60 p-3">
+      <form onSubmit={onSubmit} className="patient-composer">
         <label htmlFor="chat-input" className="sr-only">
           Message the clinic assistant
         </label>
         <textarea
           id="chat-input"
-          rows={1}
+          rows={hasConversation ? 2 : 4}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={onKey}
           disabled={busy}
-          placeholder="Type your request…"
-          className="max-h-32 min-h-11 flex-1 resize-none rounded-xl border bg-background px-3.5 py-2.5 text-sm outline-none transition focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-60"
+          placeholder={hasConversation ? "Type your request…" : "Can I see the dentist on Wednesday?"}
         />
-        <Button type="submit" size="icon" className="size-11 rounded-xl active:scale-95" disabled={busy || !input.trim()} aria-label="Send message">
-          {busy ? <Loader2 className="animate-spin" aria-hidden /> : <ArrowUp aria-hidden />}
+        <Button type="submit" className="patient-send" disabled={busy || !input.trim()} aria-label="Send message">
+          Send {busy ? <Loader2 className="animate-spin" aria-hidden /> : <ArrowRight aria-hidden />}
         </Button>
       </form>
+      {!hasConversation && (
+        <details className="patient-examples">
+          <summary>Example requests <ChevronDown aria-hidden /></summary>
+          <div>
+            {EXAMPLES.map((example) => (
+              <Button key={example} type="button" variant="outline" onClick={() => send(example)}>
+                {example}
+              </Button>
+            ))}
+          </div>
+        </details>
+      )}
     </section>
   );
 }

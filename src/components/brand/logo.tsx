@@ -4,26 +4,36 @@ export function LogoMark({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm",
+        "inline-flex size-[1.47em] shrink-0 items-center justify-center",
         className,
       )}
       aria-hidden
     >
-      <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-        <path d="M12 5v14M5 12h14" />
+      <svg viewBox="0 0 40 40" className="size-full" fill="currentColor">
+        <path d="M14 0h11v9c0 3-2 5-5 5h-6zM0 14h14v5c0 4-3 6-6 6H0zM40 14H31c-4 0-6 3-6 6v5h15zM14 40v-9c0-4 3-6 6-6h5v8c0 4-3 7-7 7z" />
       </svg>
     </span>
   );
 }
 
-export function Brand({ className, light }: { className?: string; light?: boolean }) {
+export function Brand({ className, location }: { className?: string; location?: boolean }) {
   return (
-    <span className={cn("flex items-center gap-2.5", className)}>
-      <LogoMark className={light ? "bg-white/15 text-white" : undefined} />
-      <span className="leading-tight">
-        <span className="block text-base font-semibold tracking-tight">ShifaCare</span>
-        <span className={cn("block text-[11px]", light ? "text-white/70" : "text-muted-foreground")}>Family Clinic</span>
+    <span className={cn("clinic-brand", className)}>
+      <LogoMark />
+      <span className="clinic-wordmark">
+        <strong>ShifaCare</strong>
+        <span>Family Clinic</span>
       </span>
+      {location && <span className="clinic-location">Islamabad</span>}
     </span>
+  );
+}
+
+export function ClinicCover() {
+  return (
+    <div className="clinic-cover paper-cream">
+      <Brand location />
+      <div className="clinic-art" aria-hidden="true" />
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarPlus, CalendarSync, CalendarX, Sprout } from "lucide-react";
+import { ArrowRight, CalendarCheck, CalendarPlus, CalendarSync, CalendarX, Sprout, UserX } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateShort } from "@/lib/clinic";
 import type { ChangeAction, ChangeLogView } from "@/lib/contracts";
@@ -9,6 +9,8 @@ const META: Record<ChangeAction, { label: string; icon: React.ReactNode; tone: s
   RESCHEDULED: { label: "Rescheduled", icon: <CalendarSync className="size-3.5" />, tone: "bg-amber-100 text-amber-800" },
   CANCELLED: { label: "Cancelled", icon: <CalendarX className="size-3.5" />, tone: "bg-destructive/10 text-destructive" },
   SEEDED: { label: "Seeded", icon: <Sprout className="size-3.5" />, tone: "bg-muted text-muted-foreground" },
+  COMPLETED: { label: "Completed", icon: <CalendarCheck className="size-3.5" />, tone: "bg-green-100 text-green-800" },
+  NO_SHOW: { label: "No-show", icon: <UserX className="size-3.5" />, tone: "bg-orange-100 text-orange-800" },
 };
 
 const slot = (d?: string | null, t?: string | null) => (d && t ? `${formatDateShort(d)} ${t}` : null);
@@ -18,9 +20,9 @@ const clock = (iso: string) =>
 export function HistoryPanel({ history, fresh }: { history: ChangeLogView[] | null; fresh: Set<string> }) {
   const items = history ? history.filter((h) => h.action !== "SEEDED") : null;
   return (
-    <aside className="h-fit rounded-2xl border bg-card shadow-sm lg:sticky lg:top-24">
+    <aside className="staff-history paper-coral paper-fold">
       <div className="border-b px-4 py-3">
-        <h2 className="font-semibold">Change history</h2>
+        <h2>Change history</h2>
         <p className="text-xs text-muted-foreground">Newest first</p>
       </div>
       <div className="max-h-[32rem] overflow-y-auto p-2">
@@ -39,7 +41,7 @@ export function HistoryPanel({ history, fresh }: { history: ChangeLogView[] | nu
               const oldS = slot(h.oldDate, h.oldTime);
               const newS = slot(h.newDate, h.newTime);
               return (
-                <li key={h.id} className={cn("rounded-xl p-3", fresh.has(h.id) && "row-flash")}>
+                <li key={h.id} className={cn("rounded-xl bg-card p-3", fresh.has(h.id) && "row-flash")}>
                   <div className="flex items-center justify-between gap-2">
                     <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", m.tone)}>
                       {m.icon}

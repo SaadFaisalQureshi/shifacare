@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarDays, ChevronDown, Clock, Stethoscope } from "lucide-react";
+import { ChevronDown, Clock, Stethoscope } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateLong } from "@/lib/clinic";
@@ -10,13 +10,9 @@ import { APPOINTMENTS_REFRESH } from "./events";
 export function AppointmentsPanel() {
   const [items, setItems] = useState<AppointmentView[] | null>(null);
   const [error, setError] = useState(false);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [flash, setFlash] = useState<Set<string>>(new Set());
   const prev = useRef<Map<string, string> | null>(null);
-
-  useEffect(() => {
-    if (window.matchMedia("(max-width: 1023px)").matches) setOpen(false);
-  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -52,22 +48,20 @@ export function AppointmentsPanel() {
   const booked = items?.filter((a) => a.status === "BOOKED").length ?? 0;
 
   return (
-    <section aria-label="My appointments" className="rounded-2xl border bg-card shadow-sm">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-controls="appt-list"
-        className="flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:pointer-events-none"
-      >
-        <span className="flex items-center gap-2 font-semibold">
-          <CalendarDays className="size-4 text-primary" aria-hidden />
+    <section aria-labelledby="appointments-heading">
+      <h2 id="appointments-heading" className="appointments-heading">
+        <span>My appointments</span>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-controls="appt-list"
+        >
           My appointments
-          {items && <span className="text-xs font-normal text-muted-foreground">({booked} upcoming)</span>}
-        </span>
-        <ChevronDown className={`size-4 text-muted-foreground transition-transform lg:hidden ${open ? "rotate-180" : ""}`} aria-hidden />
-      </button>
-      <div id="appt-list" className={`${open ? "block" : "hidden"} space-y-2.5 px-4 pb-4 lg:block`}>
+          <ChevronDown className={`size-5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+        </button>
+      </h2>
+      <div id="appt-list" className="appointment-list" data-open={open}>
         {items === null && !error && (
           <>
             <Skeleton className="h-24 w-full rounded-xl" />
@@ -75,9 +69,7 @@ export function AppointmentsPanel() {
           </>
         )}
         {error && items === null && <p className="text-sm text-destructive">Could not load appointments. Retrying…</p>}
-        {items?.length === 0 && (
-          <div className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">No appointments yet</div>
-        )}
+        {items && <p className="appointment-count">{booked ? `${booked} upcoming` : "No visits booked"}</p>}
         {items?.map((a) => (
           <article
             key={a.id}

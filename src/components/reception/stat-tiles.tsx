@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 function Tile({ label, value, icon, hint }: { label: string; value?: number; icon: React.ReactNode; hint?: string }) {
   return (
-    <div className="rounded-2xl border bg-card p-4 shadow-sm">
+    <div className="staff-stat paper-cream">
       <div className="flex items-center justify-between text-muted-foreground">
         <span className="text-xs font-medium uppercase tracking-wide">{label}</span>
         <span className="text-primary">{icon}</span>
