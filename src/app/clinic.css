@@ -592,7 +592,7 @@ body:has(#change-history:target) .clinic-nav a[href$="#change-history"] {
   background: var(--card);
   color: var(--clinic-ink);
   padding: clamp(.8rem, 2vw, 1.35rem);
-  scrollbar-color: #a4b1cf transparent;
+
 }
 
 .patient-transcript > * + * {
@@ -1052,6 +1052,44 @@ body:has(#change-history:target) .clinic-nav a[href$="#change-history"] {
    From 48rem up both panels sit side by side, so the tabs are hidden. */
 @media (width >= 48rem) {
   body:has(.patient-page) .clinic-nav {
+    display: none;
+  }
+}
+
+/* One slim, rounded scrollbar for every scroll area in the app,
+   replacing the browser's grey default with arrows. */
+html,
+body * {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(23 54 129 / .35) transparent;
+}
+
+html:hover,
+body *:hover {
+  scrollbar-color: rgb(23 54 129 / .55) transparent;
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: rgb(23 54 129 / .35) padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(23 54 129 / .6);
+  }
+
+  ::-webkit-scrollbar-button {
     display: none;
   }
 }
