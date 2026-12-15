@@ -49,7 +49,8 @@ export function getModel(): LanguageModel | null {
   const openaiKey = realKey(process.env.OPENAI_API_KEY);
   const orKey = realKey(process.env.OPENROUTER_API_KEY);
   const primary = openaiKey
-    ? createOpenAI({ apiKey: openaiKey }).chat(process.env.OPENAI_MODEL || "gpt-4.1-mini")
+    ? // Responses API: newer OpenAI models reject function tools on Chat Completions.
+      createOpenAI({ apiKey: openaiKey }).responses(process.env.OPENAI_MODEL || "gpt-4.1-mini")
     : null;
   const fallback = orKey
     ? createOpenAI({ apiKey: orKey, baseURL: "https://openrouter.ai/api/v1" }).chat(
