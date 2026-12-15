@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, CircleAlert, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,7 +62,7 @@ export function LoginForm() {
           </DialogHeader>
         </DialogContent>
       </Dialog>
-      <form onSubmit={submit} className="login-form paper-cream">
+      <form onSubmit={submit} className="login-form">
         <div className="space-y-1.5">
           <Label htmlFor="email">Email</Label>
           <Input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@shifacare.example" className="h-10" />
@@ -75,7 +75,8 @@ export function LoginForm() {
           </button>
         </div>
         {error && (
-          <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <p role="alert" className="flex items-center gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              <CircleAlert className="size-4 shrink-0" aria-hidden />
             {error}
           </p>
         )}
@@ -85,21 +86,24 @@ export function LoginForm() {
         </Button>
       </form>
       <div className="login-demos">
-        <p className="text-sm font-medium">Demo accounts · password <strong>{PASSWORD}</strong></p>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="login-demo-heading">
+          <h2>Demo accounts</h2>
+          <p>Password <code>{PASSWORD}</code></p>
+        </div>
+        <div className="login-demo-options">
           {DEMOS.map((d) => (
             <button
               key={d.email}
               type="button"
+              aria-pressed={email.trim().toLowerCase() === d.email}
               onClick={() => {
                 setEmail(d.email);
                 setPassword(PASSWORD);
                 setError(null);
               }}
-              className="rounded-full border bg-card px-3 py-1.5 text-left text-sm shadow-sm transition hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <span className="font-medium">{d.label}</span>{" "}
-              <span className="ml-1.5 text-xs text-muted-foreground">{d.hint}</span>
+              <strong>{d.label}</strong>{" "}
+              <span>{d.hint}</span>
             </button>
           ))}
         </div>

@@ -16,24 +16,18 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
-export function Brand({ className, location }: { className?: string; location?: boolean }) {
+export function Brand() {
   return (
-    <span className={cn("clinic-brand", className)}>
-      <LogoMark />
+    <span className="clinic-brand">
+      <span className="clinic-logo-tile"><LogoMark /></span>
       <span className="clinic-wordmark">
         <strong>ShifaCare</strong>
         <span>Family Clinic</span>
       </span>
-      {location && <span className="clinic-location">Islamabad</span>}
     </span>
   );
 }
 
-export function ClinicCover() {
-  return (
-    <div className="clinic-cover paper-cream">
-      <Brand location />
-      <div className="clinic-art" aria-hidden="true" />
-    </div>
-  );
+export function ClinicIllustration() {
+  return <div className="clinic-illustration" aria-hidden="true" />;
 }

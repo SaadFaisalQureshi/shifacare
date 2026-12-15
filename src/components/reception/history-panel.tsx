@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarCheck, CalendarPlus, CalendarSync, CalendarX, Sprout, UserX } from "lucide-react";
+import { ArrowRight, CalendarCheck, CalendarPlus, CalendarSync, CalendarX, History, Sprout, UserX } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateShort } from "@/lib/clinic";
 import type { ChangeAction, ChangeLogView } from "@/lib/contracts";
@@ -20,10 +20,13 @@ const clock = (iso: string) =>
 export function HistoryPanel({ history, fresh }: { history: ChangeLogView[] | null; fresh: Set<string> }) {
   const items = history ? history.filter((h) => h.action !== "SEEDED") : null;
   return (
-    <aside className="staff-history paper-coral paper-fold">
-      <div className="border-b px-4 py-3">
-        <h2>Change history</h2>
-        <p className="text-xs text-muted-foreground">Newest first</p>
+    <aside id="change-history" className="staff-history" aria-labelledby="change-history-heading">
+      <div className="staff-history-heading">
+        <span className="staff-history-icon"><History aria-hidden /></span>
+        <div>
+          <h2 id="change-history-heading">Change history</h2>
+          <p className="text-sm text-muted-foreground">Newest first</p>
+        </div>
       </div>
       <div className="max-h-[32rem] overflow-y-auto p-2">
         {!items ? (
@@ -41,7 +44,7 @@ export function HistoryPanel({ history, fresh }: { history: ChangeLogView[] | nu
               const oldS = slot(h.oldDate, h.oldTime);
               const newS = slot(h.newDate, h.newTime);
               return (
-                <li key={h.id} className={cn("rounded-xl bg-card p-3", fresh.has(h.id) && "row-flash")}>
+                <li key={h.id} className={cn("wrap-anywhere rounded-xl border bg-card p-3", fresh.has(h.id) && "row-flash")}>
                   <div className="flex items-center justify-between gap-2">
                     <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", m.tone)}>
                       {m.icon}

@@ -9,14 +9,14 @@ export const dynamic = "force-dynamic";
 export default async function ReceptionPage() {
   const user = await getSessionUser();
   if (!user) redirect("/login");
-  if (user.role !== "RECEPTION" && user.role !== "DOCTOR") redirect("/patient");
+  if (user.role !== "RECEPTION" && user.role !== "DOCTOR" && user.role !== "ADMIN") redirect("/patient");
   const clinicDate = clinicNow().date;
   return (
     <div className="staff-page">
       <AppHeader user={user} clinicDate={clinicDate} />
-      <main>
+      <main id="main-content" className="clinic-shell" tabIndex={-1}>
         <ReceptionDashboard
-          canReset={user.role === "RECEPTION"}
+          canReset={user.role === "RECEPTION" || user.role === "ADMIN"}
           lockedDoctorId={user.role === "DOCTOR" ? (user.doctorId ?? null) : null}
         />
       </main>

@@ -47,7 +47,7 @@ export function AppointmentsTable({
   }
   return (
     <>
-      <div className="hidden overflow-hidden rounded-2xl border bg-card shadow-sm md:block">
+      <div className="hidden overflow-x-auto rounded-2xl border bg-card shadow-sm lg:block">
         <table className="w-full text-sm">
           <thead className="bg-muted/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
@@ -78,9 +78,9 @@ export function AppointmentsTable({
           </tbody>
         </table>
       </div>
-      <ul className="space-y-3 md:hidden">
+      <ul className="grid gap-3 sm:grid-cols-2 lg:hidden">
         {rows.map((a) => (
-          <li key={a.id} className={cn("rounded-2xl border bg-card p-4 shadow-sm", fresh.has(a.id) && "row-flash")}>
+          <li key={a.id} className={cn("min-w-0 wrap-anywhere rounded-2xl border bg-card p-4 shadow-sm", fresh.has(a.id) && "row-flash")}>
             <div className="flex items-start justify-between gap-2">
               <div className="font-medium">{a.patientName}</div>
               <StatusBadge status={a.status} />
@@ -88,7 +88,7 @@ export function AppointmentsTable({
             <div className="mt-1 text-sm">
               {a.doctorName} <span className="text-muted-foreground">· {a.speciality}</span>
             </div>
-            <div className="mt-2 flex items-center justify-between text-sm text-muted-foreground">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm text-muted-foreground">
               <span>
                 {formatDateLong(a.date)} · <span className="tabular-nums text-foreground">{a.time}</span>
               </span>

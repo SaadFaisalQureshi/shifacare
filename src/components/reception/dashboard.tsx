@@ -21,7 +21,7 @@ import { HistoryPanel } from "./history-panel";
 import { DayGrid } from "./day-grid";
 
 const selectCls =
-  "h-9 rounded-lg border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60";
+  "min-w-0 rounded-lg border border-input bg-card px-3 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60";
 
 function ago(updatedAt: number | null, now: number) {
   if (!updatedAt) return "Loading…";
@@ -107,13 +107,13 @@ export function ReceptionDashboard({
 
   return (
     <div className="staff-dashboard">
-      <div className="staff-hero paper-blue paper-fold">
+      <div id="overview" className="staff-hero">
         <div>
           <h1>{lockedDoctorId ? "My schedule" : "Reception desk"}</h1>
           <p>Live appointments and schedule changes.</p>
         </div>
         <div className="staff-actions">
-          <span className="text-xs" aria-live="polite">
+          <span className="staff-poll-status" data-error={error} role={error ? "status" : undefined}>
             {error ? "Connection problem, retrying…" : ago(updatedAt, now)}
           </span>
           <Button variant="outline" size="sm" onClick={() => void refresh()} aria-label="Refresh">
@@ -129,33 +129,27 @@ export function ReceptionDashboard({
         </div>
       </div>
 
-      <StatTiles appointments={appointments} history={history}  />
+      <StatTiles appointments={appointments} history={visibleHistory} doctorId={lockedDoctorId} />
 
       <div className="staff-schedule">
-        <section className="min-w-0 space-y-4">
-          <h2 className="staff-schedule-title">Appointments</h2>
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-3 shadow-sm">
-            <select
-              aria-label="Filter by doctor"
-              className={selectCls}
-              value={doctorId}
-              disabled={!!lockedDoctorId}
-              onChange={(e) => setDoctorId(e.target.value)}
-            >
-              <option value="">All doctors</option>
-              {DOCTORS.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-            <Input
-              type="date"
-              aria-label="Filter by date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="h-9 w-auto"
-            />
+        <section id="schedule" className="min-w-0 space-y-4" aria-labelledby="staff-schedule-title">
+          <h2 id="staff-schedule-title" className="staff-schedule-title">Appointments</h2>
+          <div className="staff-filters rounded-2xl border bg-card p-3 shadow-sm">
+            <label>
+              Doctor
+              <select className={selectCls} value={doctorId} disabled={!!lockedDoctorId} onChange={(e) => setDoctorId(e.target.value)}>
+                <option value="">All doctors</option>
+                {DOCTORS.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Date
+              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </label>
             {filtered && (
               <Button
                 variant="ghost"
@@ -169,7 +163,7 @@ export function ReceptionDashboard({
                 Clear filters
               </Button>
             )}
-            <span className="ml-auto text-xs text-muted-foreground">
+            <span className="staff-filter-count text-xs text-muted-foreground">
               {appointments ? `${appointments.length} appointment${appointments.length === 1 ? "" : "s"}` : ""}
             </span>
           </div>

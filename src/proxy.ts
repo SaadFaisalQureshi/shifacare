@@ -10,8 +10,9 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(url);
   }
   // Wrong-role users are sent to their own area.
-  if (pathname.startsWith("/reception") && session.role !== "RECEPTION") return NextResponse.redirect(new URL("/patient", req.url));
-  if (pathname.startsWith("/patient") && session.role === "RECEPTION") return NextResponse.redirect(new URL("/reception", req.url));
+  const staff = session.role === "RECEPTION" || session.role === "DOCTOR" || session.role === "ADMIN";
+  if (pathname.startsWith("/reception") && !staff) return NextResponse.redirect(new URL("/patient", req.url));
+  if (pathname.startsWith("/patient") && staff) return NextResponse.redirect(new URL("/reception", req.url));
   return NextResponse.next();
 }
 

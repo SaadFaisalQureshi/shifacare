@@ -5,13 +5,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 function Tile({ label, value, icon, hint }: { label: string; value?: number; icon: React.ReactNode; hint?: string }) {
   return (
-    <div className="staff-stat paper-cream">
-      <div className="flex items-center justify-between text-muted-foreground">
+    <div className="staff-stat">
+      <div className="flex items-center justify-between gap-2 text-muted-foreground">
         <span className="text-xs font-medium uppercase tracking-wide">{label}</span>
-        <span className="text-primary">{icon}</span>
+        <span className="staff-stat-icon">{icon}</span>
       </div>
       <div className="mt-2 text-3xl font-semibold tabular-nums">{value === undefined ? <Skeleton className="h-9 w-12" /> : value}</div>
-      {hint && <div className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</div>}
+      {hint && <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>}
     </div>
   );
 }
@@ -19,16 +19,19 @@ function Tile({ label, value, icon, hint }: { label: string; value?: number; ico
 export function StatTiles({
   appointments,
   history,
+  doctorId,
 }: {
   appointments: AppointmentView[] | null;
   history: ChangeLogView[] | null;
+  doctorId: string | null;
 }) {
   const booked = appointments?.filter((a) => a.status === "BOOKED");
   const changes = history?.filter((h) => h.action !== "SEEDED").length;
+  const doctors = doctorId ? DOCTORS.filter((doctor) => doctor.id === doctorId) : DOCTORS;
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+    <div className="staff-stats" data-personal={!!doctorId}>
       <Tile label="Booked" value={booked?.length} icon={<CalendarCheck className="size-4" />} hint="Active appointments" />
-      {DOCTORS.map((d) => (
+      {doctors.map((d) => (
         <Tile
           key={d.id}
           label={d.shortName}

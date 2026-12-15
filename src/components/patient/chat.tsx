@@ -221,14 +221,13 @@ export function Chat({ firstName }: { firstName: string }) {
   }
 
   return (
-    <section aria-label="Chat with the clinic assistant" className={`patient-chat${hasConversation ? " patient-chat-active" : ""}`}>
+    <section id="assistant" aria-label="Chat with the clinic assistant" className={`patient-chat${hasConversation ? " patient-chat-active" : ""}`}>
       <div className="patient-greeting">
-        <h1>Hello,{hasConversation ? " " : <br />}{firstName}.</h1>
-        {!hasConversation && <p>How can I help?</p>}
+        <h1>Hello, {firstName}.</h1>
+        {!hasConversation && <p>How can I help with your appointments?</p>}
       </div>
       {!historyLoaded && <p role="status" className="sr-only">Loading your conversation…</p>}
-      <div ref={transcriptRef} className="patient-transcript" role="log" aria-label="Conversation" hidden={!hasConversation}>
-
+      <div ref={transcriptRef} className="patient-transcript" role="log" aria-label="Conversation" tabIndex={0} hidden={!hasConversation}>
         {messages.map((m) =>
           m.role === "user" ? (
             <div key={m.id} className="animate-in fade-in slide-in-from-bottom-1 flex justify-end duration-200">
@@ -241,7 +240,7 @@ export function Chat({ firstName }: { firstName: string }) {
               <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary" aria-hidden>
                 <HeartPulse className="size-4" />
               </div>
-              <div className="min-w-0 max-w-[88%] space-y-2 text-sm">
+              <div className="min-w-0 flex-1 space-y-2 text-sm sm:max-w-[88%]">
                 {(m.parts as { type: string; text?: string }[]).map((p, i) => renderPart(m, p, i))}
               </div>
             </div>
@@ -280,12 +279,13 @@ export function Chat({ firstName }: { firstName: string }) {
         </label>
         <textarea
           id="chat-input"
-          rows={hasConversation ? 2 : 4}
+          rows={hasConversation ? 2 : 3}
+          enterKeyHint="send"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={onKey}
           disabled={busy}
-          placeholder={hasConversation ? "Type your request…" : "Can I see the dentist on Wednesday?"}
+          placeholder={hasConversation ? "Write a message…" : "Can I see the dentist on Wednesday?"}
         />
         <Button type="submit" className="patient-send" disabled={busy || !input.trim()} aria-label="Send message">
           Send {busy ? <Loader2 className="animate-spin" aria-hidden /> : <ArrowRight aria-hidden />}

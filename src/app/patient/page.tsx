@@ -1,9 +1,8 @@
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/server/session";
 import { clinicNow } from "@/lib/clinic";
-import { formatClinicDate } from "@/components/app-header";
-import { ClinicCover } from "@/components/brand/logo";
-import { LogoutButton } from "@/components/logout-button";
+import { AppHeader } from "@/components/app-header";
+import { ClinicIllustration } from "@/components/brand/logo";
 import { Chat } from "@/components/patient/chat";
 import { AppointmentsPanel } from "@/components/patient/appointments-panel";
 
@@ -16,18 +15,15 @@ export default async function PatientPage() {
   const firstName = user.name.split(" ")[0];
 
   return (
-    <main className="clinic-foldout patient-foldout">
-      <ClinicCover />
-      <div className="patient-assistant paper-blue paper-fold">
-        <header className="patient-toolbar">
-          <time dateTime={date}>{formatClinicDate(date)}</time>
-          <LogoutButton className="paper-signout" />
-        </header>
+    <>
+      <AppHeader user={user} clinicDate={date} />
+      <main id="main-content" className="clinic-shell patient-page" tabIndex={-1}>
         <Chat firstName={firstName} />
-      </div>
-      <aside className="patient-appointments paper-coral paper-fold">
-        <AppointmentsPanel />
-      </aside>
-    </main>
+        <aside className="patient-sidebar">
+          <AppointmentsPanel />
+          <ClinicIllustration />
+        </aside>
+      </main>
+    </>
   );
 }
