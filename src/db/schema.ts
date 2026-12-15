@@ -9,6 +9,9 @@ export const users = pgTable("users", {
   role: text("role", { enum: ["PATIENT", "RECEPTION", "DOCTOR", "ADMIN"] }).notNull(),
   doctorId: text("doctor_id"),
   active: boolean("active").notNull().default(true),
+  // Self-registered doctors wait here until an admin approves them.
+  pendingApproval: boolean("pending_approval").notNull().default(false),
+  requestedSpeciality: text("requested_speciality"),
   // Patient profile (all optional). Contact fields are visible to staff; health fields to the patient and doctors only.
   phone: text("phone"),
   dateOfBirth: text("date_of_birth"), // YYYY-MM-DD

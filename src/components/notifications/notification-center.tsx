@@ -5,7 +5,22 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { genericAnnouncement } from "@/lib/announce-text";
 import type { NotificationView } from "@/lib/contracts";
-import { announce, getSoundOn, getVoiceMode, hasUrduVoice, setSoundOn, setVoiceMode, unlockAudio, voiceSupported, type VoiceMode } from "@/lib/voice";
+import {
+  announce,
+  getSoundOn,
+  getVoiceChoice,
+  getVoiceMode,
+  hasUrduVoice,
+  listVoiceOptions,
+  previewVoice,
+  setSoundOn,
+  setVoiceChoice,
+  setVoiceMode,
+  unlockAudio,
+  voiceSupported,
+  type VoiceKind,
+  type VoiceMode,
+} from "@/lib/voice";
 
 const POLL_MS = 12_000;
 const MODES: { value: VoiceMode; label: string }[] = [
@@ -42,8 +57,19 @@ export function NotificationCenter() {
   const seen = useRef<Set<string> | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
+  const [opts, setOpts] = useState<Record<VoiceKind, { name: string; lang: string; natural: boolean }[]>>({ en: [], ur: [] });
+  const [pick, setPick] = useState<Record<VoiceKind, string>>({ en: "", ur: "" });
+
   useEffect(() => {
     void hasUrduVoice().then(setUrdu);
+    const loadVoices = () => {
+      void Promise.all([listVoiceOptions("en"), listVoiceOptions("ur")]).then(([en, ur]) => setOpts({ en, ur }));
+      setPick({ en: getVoiceChoice("en"), ur: getVoiceChoice("ur") });
+    };
+    loadVoices();
+    if (!voiceSupported()) return;
+    window.speechSynthesis.addEventListener("voiceschanged", loadVoices);
+    return () => window.speechSynthesis.removeEventListener("voiceschanged", loadVoices);
   }, []);
 
   const alertFor = useCallback((n: NotificationView) => {
@@ -201,6 +227,34 @@ export function NotificationCenter() {
                 </select>
               </label>
             )}
+            {canSpeak &&
+              (["en", "ur"] as VoiceKind[]).map((k) => (
+                <div key={k} className="flex items-center justify-between gap-2">
+                  <label className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                    <span>{k === "en" ? "English voice" : "Urdu voice"}</span>
+                    <select
+                      value={pick[k]}
+                      onChange={(e) => {
+                        setPick((p) => ({ ...p, [k]: e.target.value }));
+                        setVoiceChoice(k, e.target.value);
+                      }}
+                      className="notif-select min-w-0 max-w-[170px] rounded-md border border-border bg-background px-2 py-1"
+                    >
+                      <option value="">Auto (best)</option>
+                      {opts[k].map((v) => (
+                        <option key={v.name} value={v.name}>
+                          {v.name.replace(/^Microsoft /, "")}
+                          {v.natural ? " *" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button type="button" onClick={() => { unlockAudio(); void previewVoice(k); }} className="notif-action text-primary">
+                    Preview
+                  </button>
+                </div>
+              ))}
+            {canSpeak && <p className="text-xs text-muted-foreground">Tip: Microsoft Edge has free natural Urdu voices (Uzma, Asad). * = natural.</p>}
             {urdu === false && (mode === "ur" || mode === "both") && (
               <p className="text-xs text-muted-foreground">No Urdu voice on this device, so Urdu is spoken as Roman Urdu.</p>
             )}

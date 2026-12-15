@@ -7,8 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { SectionHeader, StatusMessage, cardCls, fieldCls } from "./shared";
+import { SectionHeader, StatusMessage, cardCls, fieldCls, formatWhen } from "./shared";
 import { ROLES, UserDialog, roleLabel } from "./user-dialog";
+import { DOCTORS } from "@/lib/clinic";
 
 interface Props {
   users: UserAdminView[] | null;
@@ -17,11 +18,89 @@ interface Props {
   onChanged: () => void;
 }
 
-function ActiveBadge({ active }: { active: boolean }) {
+function ActiveBadge({ active, pending }: { active: boolean; pending?: boolean }) {
+  if (pending) return <Badge className="h-6 rounded-full bg-amber-100 px-2.5 font-semibold text-amber-900">Pending</Badge>;
   return (
     <Badge className={cn("h-6 rounded-full px-2.5 font-semibold", active ? "bg-emerald-100 text-emerald-800" : "bg-muted text-muted-foreground")}>
       {active ? "Active" : "Inactive"}
     </Badge>
+  );
+}
+
+function PendingApprovals({ users, onChanged }: { users: UserAdminView[]; onChanged: () => void }) {
+  const [choice, setChoice] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<{ id: string; message: string } | null>(null);
+
+  async function decide(u: UserAdminView, approve: boolean) {
+    if (!approve && !window.confirm(`Reject ${u.name}'s doctor request? They will not be able to sign in.`)) return;
+    setBusy(u.id);
+    setErr(null);
+    try {
+      const res = await fetch(`/api/admin/users/${u.id}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(approve ? { active: true, doctorId: choice[u.id] ?? DOCTORS[0].id } : { active: false }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setErr({ id: u.id, message: d?.error ?? "Could not update request." });
+        return;
+      }
+      onChanged();
+    } catch {
+      setErr({ id: u.id, message: "Network problem. Please try again." });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="mb-4 rounded-[1.4rem] border border-amber-300 bg-amber-50 p-4 sm:p-6" aria-labelledby="pending-title" role="region">
+      <h3 id="pending-title" className="text-lg font-semibold text-amber-950">
+        Pending approval ({users.length})
+      </h3>
+      <ul className="mt-3 space-y-3">
+        {users.map((u) => (
+          <li key={u.id} className="rounded-2xl border border-amber-200 bg-background p-3 text-sm">
+            <p className="font-medium break-words">{u.name}</p>
+            <p className="text-xs break-all text-muted-foreground">
+              {u.email}
+              {u.phone ? ` · ${u.phone}` : ""}
+            </p>
+            <p className="mt-1 text-muted-foreground">
+              Requested: {u.requestedSpeciality ?? "Not specified"} · Signed up {formatWhen(u.createdAt)}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <select
+                aria-label={`Doctor profile for ${u.name}`}
+                className={cn(fieldCls, "w-auto max-w-full")}
+                value={choice[u.id] ?? DOCTORS[0].id}
+                onChange={(e) => setChoice((c) => ({ ...c, [u.id]: e.target.value }))}
+              >
+                {DOCTORS.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name} ({d.speciality})
+                  </option>
+                ))}
+              </select>
+              <Button className="h-11 px-3" disabled={busy === u.id} onClick={() => void decide(u, true)}>
+                Approve
+              </Button>
+              <Button variant="destructive" className="h-11 px-3" disabled={busy === u.id} onClick={() => void decide(u, false)}>
+                Reject
+              </Button>
+            </div>
+            {err?.id === u.id && (
+              <p role="alert" className="mt-2 text-xs text-destructive">
+                {err.message}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -103,6 +182,9 @@ export function UsersPanel({ users, error, currentUserId, onChanged }: Props) {
           </Button>
         }
       />
+      {users && users.some((u) => u.pendingApproval) && (
+        <PendingApprovals users={users.filter((u) => u.pendingApproval)} onChanged={onChanged} />
+      )}
       <div className={cardCls}>
         <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_12rem]">
           <div className="relative">
@@ -167,7 +249,7 @@ export function UsersPanel({ users, error, currentUserId, onChanged }: Props) {
                       {u.doctorId ? <span className="text-xs text-muted-foreground"> Â· {u.doctorId}</span> : null}
                     </td>
                     <td className="py-3 pr-3">
-                      <ActiveBadge active={u.active} />
+                      <ActiveBadge active={u.active} pending={u.pendingApproval} />
                     </td>
                     <td className="py-2">
                       <div className="flex flex-col items-end">
@@ -190,7 +272,7 @@ export function UsersPanel({ users, error, currentUserId, onChanged }: Props) {
                       </p>
                       <p className="text-xs break-all text-muted-foreground">{u.email}</p>
                     </div>
-                    <ActiveBadge active={u.active} />
+                    <ActiveBadge active={u.active} pending={u.pendingApproval} />
                   </div>
                   <p className="mt-2 text-muted-foreground">
                     {roleLabel(u.role)}

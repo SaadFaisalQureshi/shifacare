@@ -65,6 +65,8 @@ const STATEMENTS = [
      messages jsonb NOT NULL,
      created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE INDEX IF NOT EXISTS chat_archive_patient_idx ON chat_archive (patient_id, created_at)`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_approval boolean NOT NULL DEFAULT false`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS requested_speciality text`,
   `CREATE UNIQUE INDEX IF NOT EXISTS appointments_patient_slot_uq ON appointments (patient_id, date, time) WHERE status = 'BOOKED'`,
 ];
 

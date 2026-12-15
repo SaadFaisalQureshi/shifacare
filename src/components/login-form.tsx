@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, CircleAlert, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,10 @@ const DEMOS = [
   { email: "usama@shifacare.example", label: "Usama", hint: "Patient" },
   { email: "rabia@shifacare.example", label: "Rabia", hint: "Patient" },
   { email: "hira@shifacare.example", label: "Hira", hint: "Patient" },
+  { email: "nadia@shifacare.example", label: "Dr. Nadia", hint: "Doctor" },
+  { email: "kashif@shifacare.example", label: "Dr. Kashif", hint: "Doctor" },
+  { email: "amna@shifacare.example", label: "Dr. Amna", hint: "Doctor" },
+  { email: "admin@shifacare.example", label: "Admin", hint: "Clinic admin" },
 ];
 
 export function LoginForm() {
@@ -38,7 +43,8 @@ export function LoginForm() {
         body: JSON.stringify({ email: email.trim(), password }),
       });
       if (!res.ok) {
-        setError("Invalid email or password");
+        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(res.status === 403 && d.error ? d.error : "Invalid email or password");
         setLoading(false);
         return;
       }
@@ -85,6 +91,12 @@ export function LoginForm() {
           {loading ? "Signing in…" : "Sign in"}
           {loading ? <Loader2 className="animate-spin" aria-hidden /> : <ArrowRight aria-hidden />}
         </Button>
+        <p className="text-sm text-muted-foreground">
+          New here?{" "}
+          <Link href="/signup" className="inline-flex min-h-8 items-center font-medium text-primary underline-offset-4 hover:underline">
+            Create an account
+          </Link>
+        </p>
       </form>
       <div className="login-demos">
         <div className="login-demo-heading">

@@ -6,6 +6,7 @@ import { clinicNow } from "@/lib/clinic";
 import type { AppointmentStatus, Role, UserAdminView } from "@/lib/contracts";
 import { checkDoctorLink, checkSelfChange, type UpdateUserInput } from "./admin-rules";
 import { ApiError } from "./http";
+import { sendEmail } from "./notify";
 
 type UserRow = typeof users.$inferSelect;
 
@@ -18,6 +19,8 @@ export function toAdminView(u: UserRow): UserAdminView {
     role: u.role,
     doctorId: u.doctorId,
     active: u.active,
+    pendingApproval: u.pendingApproval,
+    requestedSpeciality: u.requestedSpeciality,
     phone: u.phone,
     createdAt: u.createdAt.toISOString(),
   };
@@ -82,11 +85,25 @@ export async function updateUser(actorId: string, id: string, patch: UpdateUserI
 
   const set: Partial<typeof users.$inferInsert> = { role, doctorId };
   if (patch.name !== undefined) set.name = patch.name;
-  if (patch.active !== undefined) set.active = patch.active;
+  if (patch.active !== undefined) {
+    set.active = patch.active;
+    // Approving (activate) or rejecting (keep inactive) both settle a pending sign-up.
+    set.pendingApproval = false;
+  }
   if (patch.phone !== undefined) set.phone = patch.phone || null;
   if (patch.password !== undefined) set.passwordHash = await bcrypt.hash(patch.password, 10);
 
   const [row] = await db.update(users).set(set).where(eq(users.id, id)).returning();
+  if (current.pendingApproval && patch.active !== undefined) {
+    const approved = patch.active;
+    await sendEmail(
+      row.email,
+      approved ? "ShifaCare: your doctor account is approved" : "ShifaCare: your doctor sign-up",
+      approved
+        ? `Hello ${row.name}, your ShifaCare doctor account has been approved. You can now sign in.`
+        : `Hello ${row.name}, your ShifaCare doctor sign-up was not approved. Please contact the clinic for details.`,
+    ).catch(() => {});
+  }
   return toAdminView(row);
 }
 

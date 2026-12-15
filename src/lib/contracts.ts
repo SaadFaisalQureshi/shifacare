@@ -58,6 +58,9 @@ export interface UserAdminView {
   role: Role;
   doctorId: string | null;
   active: boolean;
+  /** Self-registered doctor waiting for admin approval. */
+  pendingApproval: boolean;
+  requestedSpeciality: string | null;
   phone: string | null;
   createdAt: string;
 }

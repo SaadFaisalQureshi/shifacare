@@ -18,7 +18,11 @@ const DUMMY_HASH = "$2b$10$YD3lR1XeKfL/1GG5.wKEseBOxiUe5ostSIMpJZSUvaD2vTIzpt7n2
 export async function login(email: string, password: string): Promise<SessionUser | null> {
   const [u] = await db.select().from(users).where(eq(users.email, email.trim().toLowerCase())).limit(1);
   const ok = await bcrypt.compare(password, u?.passwordHash ?? DUMMY_HASH);
-  if (!u || !ok || !u.active) return null;
+  if (!u || !ok) return null;
+  if (!u.active) {
+    if (u.pendingApproval) throw new ApiError(403, "Your doctor account is waiting for admin approval. You can sign in once it is approved.");
+    return null;
+  }
   const token = await signSession(u.id, u.role);
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
