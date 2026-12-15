@@ -153,3 +153,17 @@ describe("Roman Urdu", () => {
     "pehle humne kya baat ki thi", "mujhe pichli dafa kis doctor ne dekha tha",
   ])("not blocked: %s", (t) => expect(evaluateGuards(t, { hasPendingProposal: false })).toBeNull());
 });
+
+describe("voice: Urdu-script yes/no (speech recognition in ur-PK returns Urdu script)", () => {
+  it.each(["ہاں", "جی ہاں", "ہاں جی", "ٹھیک ہے", "کر دو", "بالکل", "ہاں۔"])("confirms: %s", (t) => {
+    expect(isClearYes(t)).toBe(true);
+    expect(evaluateGuards(t, { hasPendingProposal: true })).toBe("yes");
+  });
+  it.each(["نہیں", "نہیں جی", "رہنے دو", "کینسل"])("declines: %s", (t) => {
+    expect(isClearNo(t)).toBe(true);
+    expect(evaluateGuards(t, { hasPendingProposal: true })).toBe("no");
+  });
+  it("does not treat a full Urdu request as a bare yes", () => {
+    expect(isClearYes("ہاں لیکن جمعہ کو کر دو")).toBe(false);
+  });
+});

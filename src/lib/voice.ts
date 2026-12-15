@@ -141,3 +141,41 @@ export function announce(a: Announcement, kind: "message" | "success" | "error" 
   // Let the chime finish before speaking.
   setTimeout(() => void speak(a), 450);
 }
+
+/**
+ * Reads a chat reply aloud and resolves when finished (used by voice conversation mode).
+ * Urdu-script text uses an Urdu voice when present; Latin text (English / Roman Urdu) an English (India) voice.
+ * Long text is split into sentences because some browsers cut off long utterances.
+ */
+export async function speakReply(text: string): Promise<void> {
+  if (!voiceSupported()) return;
+  const clean = text.replace(/\*\*/g, "").replace(/[#`_>]/g, "").replace(/\s+/g, " ").trim();
+  if (!clean) return;
+  const list = await voices();
+  const urScript = /[؀-ۿ]/.test(clean);
+  const voice = urScript ? pick(list, ["ur"]) : pick(list, ["en-in", "en-gb", "en-us", "en"]);
+  const chunks = clean.match(/[^.!?۔؟]+[.!?۔؟]*/g) ?? [clean];
+  window.speechSynthesis.cancel();
+  await new Promise<void>((resolve) => {
+    let left = chunks.length;
+    const done = () => {
+      left -= 1;
+      if (left <= 0) resolve();
+    };
+    for (const c of chunks) {
+      const u = new SpeechSynthesisUtterance(c.trim());
+      if (voice) u.voice = voice;
+      u.lang = voice?.lang ?? (urScript ? "ur-PK" : "en-IN");
+      u.rate = 1;
+      u.onend = done;
+      u.onerror = done;
+      window.speechSynthesis.speak(u);
+    }
+    // Safety net: never hang the conversation if the engine drops an utterance.
+    setTimeout(resolve, 4000 + clean.length * 90);
+  });
+}
+
+export function stopSpeaking() {
+  if (voiceSupported()) window.speechSynthesis.cancel();
+}

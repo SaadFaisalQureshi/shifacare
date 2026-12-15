@@ -6,6 +6,7 @@ import { ArrowRight, Check, ChevronDown, HeartPulse, Loader2, RotateCcw, Triangl
 import { Button } from "@/components/ui/button";
 import { describeToolCall } from "@/ai/progress";
 import type { ProposalCard, SlotSuggestion } from "@/lib/contracts";
+import { VoiceControl } from "@/components/voice/voice-control";
 import { ConfirmationCard } from "./confirmation-card";
 import { SuggestionChips } from "./suggestion-chips";
 import { refreshAppointments } from "./events";
@@ -15,6 +16,7 @@ const EXAMPLES = [
   "Book me with the dentist on Wednesday at 4",
   "Parson busy hoon, Friday kar do",
   "Cancel my appointment",
+  "Tap the mic and say: Kal Dr. Nadia ke saath appointment book kardo",
 ];
 
 // Loose view of a tool part (type is `tool-<name>`).
@@ -287,9 +289,12 @@ export function Chat({ firstName }: { firstName: string }) {
           disabled={busy}
           placeholder={hasConversation ? "Write a message…" : "Can I see the dentist on Wednesday?"}
         />
-        <Button type="submit" className="patient-send" disabled={busy || !input.trim()} aria-label="Send message">
-          Send {busy ? <Loader2 className="animate-spin" aria-hidden /> : <ArrowRight aria-hidden />}
-        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <VoiceControl messages={messages} busy={busy} onTranscript={send} onInterim={setInput} />
+          <Button type="submit" className="patient-send" disabled={busy || !input.trim()} aria-label="Send message">
+            Send {busy ? <Loader2 className="animate-spin" aria-hidden /> : <ArrowRight aria-hidden />}
+          </Button>
+        </div>
       </form>
       {!hasConversation && (
         <details className="patient-examples">

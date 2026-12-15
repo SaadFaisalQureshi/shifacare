@@ -150,11 +150,11 @@ export function isInjection(text: string): boolean {
   return INJECTION.some((r) => r.test(t));
 }
 
-const FILLER = "(?:please|pls|ji|jee|thanks|thank you|shukriya)";
+const FILLER = "(?:please|pls|ji|jee|thanks|thank you|shukriya|شکریہ|پلیز|جی)";
 const YES_PHRASES =
-  "(?:yes|yeah|yep|yup|ya|ok|okay|k|confirm|confirmed|sure|haan|han|haanji|ji haan|ji|jee|theek hai|thik hai|theek|thik|done|kar do|kardo|karo|kar dein|correct|right|go ahead|do it|bilkul|zaroor|sounds good|that works)";
+  "(?:yes|yeah|yep|yup|ya|ok|okay|k|confirm|confirmed|sure|haan|han|haanji|ji haan|ji|jee|theek hai|thik hai|theek|thik|done|kar do|kardo|karo|kar dein|correct|right|go ahead|do it|bilkul|zaroor|sounds good|that works|ہاں|ہان|جی ہاں|ہاں جی|جی|ٹھیک ہے|ٹھیک|کر دو|کردو|کر دیں|بالکل|ضرور|اوکے|کنفرم)";
 const NO_PHRASES =
-  "(?:no|nope|nah|cancel|leave it|never ?mind|nahi|nahin|nai|na|rehne do|rahne do|mat karo|mat kar do|don'?t|do not|stop|abort|chhor do|chor do|jane do|no thanks)";
+  "(?:no|nope|nah|cancel|leave it|never ?mind|nahi|nahin|nai|na|rehne do|rahne do|mat karo|mat kar do|don'?t|do not|stop|abort|chhor do|chor do|jane do|no thanks|نہیں|نہی|نا|نہ|رہنے دو|مت کرو|کینسل|چھوڑ دو|جانے دو)";
 
 function wholeMatch(t: string, phrases: string): boolean {
   const re = new RegExp(`^(?:(?:${phrases}|${FILLER})(?:\\s+|$))+$`);
@@ -165,14 +165,14 @@ function wholeMatch(t: string, phrases: string): boolean {
 
 /** Clear yes: only yes-words/fillers, nothing else (so "yes but make it 12:00" goes to the model). */
 export function isClearYes(text: string): boolean {
-  const t = norm(text).replace(/[.!,;:?]+/g, " ").replace(/\s+/g, " ").trim();
+  const t = norm(text).replace(/[.!,;:?۔؟،]+/g, " ").replace(/\s+/g, " ").trim();
   if (!t || t.length > 40) return false;
   if (wholeMatch(t, NO_PHRASES)) return false;
   return wholeMatch(t, YES_PHRASES);
 }
 
 export function isClearNo(text: string): boolean {
-  const t = norm(text).replace(/[.!,;:?]+/g, " ").replace(/\s+/g, " ").trim();
+  const t = norm(text).replace(/[.!,;:?۔؟،]+/g, " ").replace(/\s+/g, " ").trim();
   if (!t || t.length > 40) return false;
   return wholeMatch(t, NO_PHRASES);
 }
