@@ -67,10 +67,10 @@ function PendingApprovals({ users, onChanged }: { users: UserAdminView[]; onChan
             <p className="font-medium break-words">{u.name}</p>
             <p className="text-xs break-all text-muted-foreground">
               {u.email}
-              {u.phone ? ` · ${u.phone}` : ""}
+              {u.phone ? ` Â· ${u.phone}` : ""}
             </p>
             <p className="mt-1 text-muted-foreground">
-              Requested: {u.requestedSpeciality ?? "Not specified"} · Signed up {formatWhen(u.createdAt)}
+              Requested: {u.requestedSpeciality ?? "Not specified"} Â· Signed up {formatWhen(u.createdAt)}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <select
