@@ -1047,3 +1047,11 @@ body:has(#change-history:target) .clinic-nav a[href$="#change-history"] {
     overflow-y: auto;
   }
 }
+
+/* Patient section tabs are only needed on phones, where the panels stack.
+   From 48rem up both panels sit side by side, so the tabs are hidden. */
+@media (width >= 48rem) {
+  body:has(.patient-page) .clinic-nav {
+    display: none;
+  }
+}
