@@ -8,6 +8,9 @@ import {
   proposeChange,
 } from "@/server/appointments";
 
+const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const uuidSchema = z.string().uuid();
 const doctorIdSchema = z.enum(DOCTORS.map((d) => d.id) as [string, ...string[]]);
 
 /**
@@ -25,7 +28,7 @@ export function createTools(patientId: string) {
         "Get free and booked 30-minute slots for a doctor on a date. Returns suggestions of real free slots if the day is closed/off.",
       inputSchema: z.object({
         doctorId: doctorIdSchema.describe("Doctor id"),
-        date: z.string().describe("ISO date YYYY-MM-DD taken from the calendar table"),
+        date: dateSchema.describe("ISO date YYYY-MM-DD taken from the calendar table"),
       }),
       execute: async ({ doctorId, date }) => getAvailability(doctorId as never, date),
     }),
@@ -39,10 +42,10 @@ export function createTools(patientId: string) {
         "Propose booking, rescheduling or cancelling. This does NOT change anything: it validates and shows the patient a Confirm/Cancel card. RESCHEDULE/CANCEL need appointmentId from get_my_appointments.",
       inputSchema: z.object({
         action: z.enum(["BOOK", "RESCHEDULE", "CANCEL"]),
-        appointmentId: z.string().optional().describe("Required for RESCHEDULE and CANCEL"),
+        appointmentId: uuidSchema.optional().describe("Required for RESCHEDULE and CANCEL"),
         doctorId: doctorIdSchema.optional().describe("Required for BOOK"),
-        date: z.string().optional().describe("ISO date YYYY-MM-DD"),
-        time: z.string().optional().describe("24h HH:MM"),
+        date: dateSchema.optional().describe("ISO date YYYY-MM-DD"),
+        time: timeSchema.optional().describe("24h HH:MM"),
         reason: z.string().max(200).optional(),
       }),
       execute: async (input) => {

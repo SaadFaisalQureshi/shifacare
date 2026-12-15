@@ -55,6 +55,7 @@ function sanitize(messages: UIMessage[]): UIMessage[] {
 }
 
 export async function handleChat(req: Request, user: SessionUser): Promise<Response> {
+  if (Number(req.headers.get("content-length") ?? 0) > 200_000) return Response.json({ error: "Request too large" }, { status: 413 });
   let body: { messages?: UIMessage[]; message?: UIMessage } = {};
   try {
     body = await req.json();
