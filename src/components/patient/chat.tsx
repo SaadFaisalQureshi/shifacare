@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { ArrowUp, HeartPulse, Loader2, RotateCcw, TriangleAlert } from "lucide-react";
+import { ArrowUp, Check, HeartPulse, Loader2, RotateCcw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { describeToolCall } from "@/ai/progress";
 import type { ProposalCard, SlotSuggestion } from "@/lib/contracts";
@@ -43,6 +43,25 @@ function Status({ children }: { children: React.ReactNode }) {
     <div className="animate-in fade-in flex items-center gap-2 text-sm text-muted-foreground duration-200" role="status">
       <Loader2 className="size-4 animate-spin text-primary" aria-hidden />
       <span className="animate-pulse">{children}</span>
+    </div>
+  );
+}
+
+const PAST: [RegExp, string][] = [
+  [/^Checking /, "Checked "],
+  [/^Looking up /, "Looked up "],
+  [/^Preparing /, "Prepared "],
+];
+function pastTense(label: string): string {
+  for (const [re, rep] of PAST) if (re.test(label)) return label.replace(re, rep).replace(/…$/, "");
+  return "";
+}
+
+function DoneStep({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <Check className="size-3.5 text-green-600" aria-hidden />
+      <span>{children}</span>
     </div>
   );
 }
@@ -92,16 +111,23 @@ export function Chat({ firstName }: { firstName: string }) {
     [busy, sendMessage, clearError],
   );
 
-  // The latest ok proposal card supersedes all earlier ones.
-  const latestProposalId = useMemo(() => {
+  // Only the latest ok proposal card with no later user message is actionable.
+  const { latestProposalId, handledIds } = useMemo(() => {
     let id: string | null = null;
-    for (const m of messages)
+    const handled = new Set<string>();
+    for (const m of messages) {
+      if (m.role === "user") {
+        if (id) handled.add(id);
+        id = null;
+        continue;
+      }
       for (const p of m.parts as { type: string }[])
         if (isTool(p) && p.type === "tool-propose_change" && p.state === "output-available") {
           const o = p.output as { ok?: boolean; card?: ProposalCard } | undefined;
           if (o?.ok && o.card) id = o.card.proposalId;
         }
-    return id;
+    }
+    return { latestProposalId: id, handledIds: handled };
   }, [messages]);
 
   const addNote = useCallback(
@@ -140,6 +166,24 @@ export function Chat({ firstName }: { firstName: string }) {
       return <Status key={i}>{label}</Status>;
     }
     if (p.state === "output-error") return null;
+    if (p.state === "output-available" && name !== "propose_change") {
+      let label = "";
+      try {
+        label = describeToolCall(name, p.input);
+      } catch {}
+      const done = pastTense(label);
+      if (done && name !== "get_available_slots")
+        return (
+          <DoneStep key={i}>{done}</DoneStep>
+        );
+      if (done)
+        return (
+          <div key={i}>
+            <DoneStep>{done}</DoneStep>
+            {renderSlots(p)}
+          </div>
+        );
+    }
     if (p.state !== "output-available") return null;
     const out = p.output as
       | { ok?: boolean; card?: ProposalCard; message?: string; suggestions?: SlotSuggestion[] }
@@ -152,6 +196,7 @@ export function Chat({ firstName }: { firstName: string }) {
             key={p.toolCallId ?? i}
             card={out.card}
             superseded={out.card.proposalId !== latestProposalId}
+            handled={handledIds.has(out.card.proposalId)}
             onResolved={addNote}
             onSuggest={send}
           />
@@ -166,6 +211,11 @@ export function Chat({ firstName }: { firstName: string }) {
     if (name === "get_available_slots" && out.suggestions?.length)
       return <SuggestionChips key={i} suggestions={out.suggestions} onPick={send} disabled={busy} />;
     return null;
+  }
+
+  function renderSlots(p: ToolPartLike) {
+    const out = p.output as { suggestions?: SlotSuggestion[] } | undefined;
+    return out?.suggestions?.length ? <SuggestionChips suggestions={out.suggestions} onPick={send} disabled={busy} /> : null;
   }
 
   return (
@@ -217,7 +267,7 @@ export function Chat({ firstName }: { firstName: string }) {
         {showThinking && (
           <div className="flex gap-2.5">
             <div className="size-8 shrink-0" />
-            <Status>Thinking…</Status>
+            <Status>Understanding your request…</Status>
           </div>
         )}
 

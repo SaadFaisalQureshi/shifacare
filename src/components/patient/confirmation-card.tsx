@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ArrowRight, CalendarCheck2, CalendarX2, CalendarPlus, CheckCircle2, Loader2, AlertCircle } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatDateLong } from "@/lib/clinic";
@@ -23,11 +24,13 @@ const ACTION = {
 export function ConfirmationCard({
   card,
   superseded,
+  handled,
   onResolved,
   onSuggest,
 }: {
   card: ProposalCard;
   superseded: boolean;
+  handled?: boolean;
   onResolved: (note: string) => void;
   onSuggest: (text: string) => void;
 }) {
@@ -45,14 +48,16 @@ export function ConfirmationCard({
         if (data && data.ok) {
           setPhase({ k: "done", text: "Okay, nothing was changed.", cancelled: true });
           onResolved("No problem, I haven't changed anything.");
-        } else setPhase({ k: "error", text: "Could not cancel this request.", suggestions: [] });
+        } else setPhase({ k: "error", text: (data as { message?: string } | null)?.message ?? "Could not cancel this request.", suggestions: [] });
         return;
       }
       const r = data as ConfirmResult | null;
       if (r && r.ok) {
         setPhase({ k: "done", text: r.message });
+        toast.success(r.message);
         onResolved(`Done. ${r.message}`);
       } else {
+        toast.error(r && r.ok === false ? r.message : "Something went wrong.");
         setPhase({
           k: "error",
           text: r && r.ok === false ? r.message : "Something went wrong. Please try again.",
@@ -68,6 +73,8 @@ export function ConfirmationCard({
   return (
     <div
       className={`animate-in fade-in slide-in-from-bottom-2 mt-2 w-full max-w-md overflow-hidden rounded-2xl border bg-card shadow-sm duration-300 ${
+        phase.k === "done" ? "ring-2 ring-green-500/60 " : ""
+      }${
         locked && phase.k !== "done" && !loading ? "opacity-60" : ""
       }`}
       role="group"
@@ -101,7 +108,7 @@ export function ConfirmationCard({
         <p className="text-sm text-muted-foreground">{card.summary}</p>
 
         {phase.k === "done" && (
-          <p className="flex items-start gap-2 text-sm font-medium text-primary" role="status">
+          <p className="flex items-start gap-2 rounded-lg bg-green-50 px-3 py-2 text-sm font-medium text-green-700 dark:bg-green-950/40 dark:text-green-400" role="status">
             <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
             {phase.text}
           </p>
@@ -115,7 +122,7 @@ export function ConfirmationCard({
             <SuggestionChips suggestions={phase.suggestions} onPick={onSuggest} />
           </div>
         )}
-        {superseded && phase.k !== "done" && <p className="text-xs text-muted-foreground">Replaced by a newer request.</p>}
+        {superseded && phase.k !== "done" && <p className="text-xs font-medium text-muted-foreground">{handled ? "Handled" : "Replaced by a newer request"}</p>}
 
         <div className="flex gap-2 pt-1">
           <Button className="h-10 flex-1 active:scale-[0.98]" disabled={locked} onClick={() => run("confirm")} aria-label="Confirm this change">
