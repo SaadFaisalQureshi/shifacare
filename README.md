@@ -7,9 +7,9 @@
 | **Live app** | https://shifacare-clinic.vercel.app |
 | **Repository** | https://github.com/SaadFaisalQureshi/shifacare |
 | **Demo video** | VIDEO_LINK_TBD |
-| **Team name** | TEAM_NAME_TBD |
-| **Members** | MEMBERS_TBD |
-| **University** | UNIVERSITY_TBD |
+| **Team name** | Claude's Plan |
+| **Members** | 1. Abdul Wahab Siddiqi, 2. Saad Faisal, 3. Mateen Waqar |
+| **University** | COMSATS University Lahore |
 
 ## Features
 
