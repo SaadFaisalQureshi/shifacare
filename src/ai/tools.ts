@@ -1,0 +1,60 @@
+import { tool } from "ai";
+import { z } from "zod";
+import { DOCTORS } from "@/lib/clinic";
+import {
+  getAvailability,
+  getPatientAppointments,
+  listDoctors,
+  proposeChange,
+} from "@/server/appointments";
+
+const doctorIdSchema = z.enum(DOCTORS.map((d) => d.id) as [string, ...string[]]);
+
+/**
+ * Tools bound to the SESSION patient. The model never supplies a patient id and no tool commits a change.
+ */
+export function createTools(patientId: string) {
+  return {
+    list_doctors: tool({
+      description: "List the clinic's doctors with speciality and working days/hours.",
+      inputSchema: z.object({}),
+      execute: async () => listDoctors(),
+    }),
+    get_available_slots: tool({
+      description:
+        "Get free and booked 30-minute slots for a doctor on a date. Returns suggestions of real free slots if the day is closed/off.",
+      inputSchema: z.object({
+        doctorId: doctorIdSchema.describe("Doctor id"),
+        date: z.string().describe("ISO date YYYY-MM-DD taken from the calendar table"),
+      }),
+      execute: async ({ doctorId, date }) => getAvailability(doctorId as never, date),
+    }),
+    get_my_appointments: tool({
+      description: "Get the current patient's own appointments (upcoming booked first). Includes appointment ids.",
+      inputSchema: z.object({}),
+      execute: async () => getPatientAppointments(patientId),
+    }),
+    propose_change: tool({
+      description:
+        "Propose booking, rescheduling or cancelling. This does NOT change anything: it validates and shows the patient a Confirm/Cancel card. RESCHEDULE/CANCEL need appointmentId from get_my_appointments.",
+      inputSchema: z.object({
+        action: z.enum(["BOOK", "RESCHEDULE", "CANCEL"]),
+        appointmentId: z.string().optional().describe("Required for RESCHEDULE and CANCEL"),
+        doctorId: doctorIdSchema.optional().describe("Required for BOOK"),
+        date: z.string().optional().describe("ISO date YYYY-MM-DD"),
+        time: z.string().optional().describe("24h HH:MM"),
+        reason: z.string().max(200).optional(),
+      }),
+      execute: async (input) => {
+        const args = { ...input } as typeof input;
+        // "Same time": a reschedule without a time keeps the existing appointment's time.
+        if (args.action === "RESCHEDULE" && args.appointmentId && !args.time) {
+          const mine = await getPatientAppointments(patientId);
+          const cur = mine.find((a) => a.id === args.appointmentId);
+          if (cur) args.time = cur.time;
+        }
+        return proposeChange(patientId, args as never);
+      },
+    }),
+  };
+}

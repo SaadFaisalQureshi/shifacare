@@ -1,0 +1,172 @@
+import {
+  convertToModelMessages,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+  isStepCount,
+  isToolUIPart,
+  streamText,
+  toUIMessageStream,
+  type UIMessage,
+} from "ai";
+import { formatSlotLong } from "@/lib/clinic";
+import type { AppointmentView, SlotSuggestion } from "@/lib/contracts";
+import {
+  cancelProposal,
+  confirmProposal,
+  getPatientAppointments,
+  getPendingProposal,
+} from "@/server/appointments";
+import { loadChat, saveChat } from "@/server/chat";
+import type { SessionUser } from "@/lib/contracts";
+import { buildSystemPrompt } from "./prompts/system.v1";
+import { EMERGENCY_REPLY, INJECTION_REPLY, NO_REPLY, TOO_LONG_REPLY, evaluateGuards } from "./guards";
+import { NOT_CONFIGURED_MESSAGE, UNAVAILABLE_MESSAGE, getModel } from "./model";
+import { createTools } from "./tools";
+
+const MAX_HISTORY_FOR_MODEL = 24;
+
+function textOf(m: UIMessage | undefined): string {
+  if (!m) return "";
+  return m.parts
+    .map((p) => (p.type === "text" ? p.text : ""))
+    .join("")
+    .trim();
+}
+
+function describeAppointments(list: AppointmentView[]): string {
+  const booked = list.filter((a) => a.status === "BOOKED");
+  if (booked.length === 0) return "You have no upcoming appointments.";
+  return booked.map((a) => `- ${a.doctorName} (${a.speciality}): ${formatSlotLong(a.date, a.time)}`).join("\n");
+}
+
+function suggestionsText(s: SlotSuggestion[]): string {
+  if (!s?.length) return "";
+  return `\nAvailable instead: ${s.map((x) => x.label).join("; ")}.`;
+}
+
+/** Drop tool parts that never finished (interrupted streams) so history always converts to valid model messages. */
+function sanitize(messages: UIMessage[]): UIMessage[] {
+  return messages
+    .map((m) => ({
+      ...m,
+      parts: m.parts.filter((p) => !isToolUIPart(p) || p.state === "output-available" || p.state === "output-error"),
+    }))
+    .filter((m) => m.parts.length > 0);
+}
+
+export async function handleChat(req: Request, user: SessionUser): Promise<Response> {
+  let body: { messages?: UIMessage[]; message?: UIMessage } = {};
+  try {
+    body = await req.json();
+  } catch {
+    return Response.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  const incoming =
+    body.message ?? [...(body.messages ?? [])].reverse().find((m) => m.role === "user");
+  const userText = textOf(incoming);
+  if (!incoming || !userText) return Response.json({ error: "Empty message" }, { status: 400 });
+
+  const patientId = user.id;
+  const history = await loadChat(patientId).catch(() => [] as UIMessage[]);
+  const userMessage: UIMessage = {
+    id: incoming.id || crypto.randomUUID(),
+    role: "user",
+    parts: [{ type: "text", text: userText.slice(0, 4000) }],
+  };
+  const messages: UIMessage[] = [...history.filter((m) => m.id !== userMessage.id), userMessage];
+
+  const pending = await getPendingProposal(patientId).catch(() => null);
+  const guard = evaluateGuards(userText, { hasPendingProposal: !!pending });
+
+  const stream = createUIMessageStream({
+    originalMessages: messages,
+    onError: () => UNAVAILABLE_MESSAGE,
+    onEnd: async ({ messages: finalMessages }) => {
+      try {
+        await saveChat(patientId, finalMessages);
+      } catch (e) {
+        console.error("[chat] saveChat failed", (e as Error)?.message);
+      }
+    },
+    execute: async ({ writer }) => {
+      let n = 0;
+      const say = (text: string) => {
+        const id = `g${++n}`;
+        writer.write({ type: "text-start", id });
+        writer.write({ type: "text-delta", id, delta: text });
+        writer.write({ type: "text-end", id });
+      };
+      writer.write({ type: "start" });
+
+      // ---- deterministic guards: the model is never called ----
+      if (guard) {
+        try {
+          if (guard === "emergency") say(EMERGENCY_REPLY);
+          else if (guard === "too_long") say(TOO_LONG_REPLY);
+          else if (guard === "injection") {
+            const mine = await getPatientAppointments(patientId).catch(() => []);
+            say(`${INJECTION_REPLY}\n${describeAppointments(mine)}`);
+          } else if (guard === "yes" && pending) {
+            const r = await confirmProposal(patientId, pending.proposalId);
+            say(r.ok ? r.message : `${r.message}${suggestionsText(r.suggestions)}`);
+          } else if (guard === "no" && pending) {
+            await cancelProposal(patientId, pending.proposalId);
+            say(NO_REPLY);
+          }
+        } catch (e) {
+          console.error("[chat] guard failed", (e as Error)?.message);
+          say(UNAVAILABLE_MESSAGE);
+        }
+        writer.write({ type: "finish" });
+        return;
+      }
+
+      // ---- model path ----
+      const model = getModel();
+      if (!model) {
+        say(NOT_CONFIGURED_MESSAGE);
+        writer.write({ type: "finish" });
+        return;
+      }
+
+      let finished = false;
+      try {
+        const recent = sanitize(messages).slice(-MAX_HISTORY_FOR_MODEL);
+        const result = streamText({
+          model,
+          system: buildSystemPrompt(user.name.split(" ")[0] || "there"),
+          messages: await convertToModelMessages(recent),
+          tools: createTools(patientId),
+          stopWhen: isStepCount(5),
+          temperature: 0.2,
+          maxRetries: 1,
+          timeout: { totalMs: 45_000 },
+        });
+        const reader = toUIMessageStream({ stream: result.stream, sendStart: false, onError: () => UNAVAILABLE_MESSAGE }).getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value.type === "error") {
+            console.error("[chat] model stream error", value.errorText);
+            say(UNAVAILABLE_MESSAGE);
+            await reader.cancel().catch(() => {});
+            break;
+          }
+          if (value.type === "finish") finished = true;
+          writer.write(value);
+        }
+      } catch (e) {
+        console.error("[chat] model call failed", (e as Error)?.message);
+        say(UNAVAILABLE_MESSAGE);
+      }
+      if (!finished) writer.write({ type: "finish" });
+    },
+  });
+
+  return createUIMessageStreamResponse({ stream });
+}
+
+export async function handleHistory(user: SessionUser): Promise<Response> {
+  const messages = await loadChat(user.id).catch(() => [] as UIMessage[]);
+  return Response.json(messages);
+}
