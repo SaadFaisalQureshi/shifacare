@@ -23,6 +23,7 @@ import type {
   ProposalResult,
   SlotSuggestion,
 } from "@/lib/contracts";
+import { announceAppointment } from "./notify";
 import { seedDemoData } from "./seed";
 import { computeNearestFreeSlots, isUniqueViolation, SEARCH_DAYS } from "./slots";
 
@@ -31,9 +32,9 @@ export function listDoctors(): Doctor[] {
 }
 
 // ---------- helpers ----------
-type ApptRow = typeof appointments.$inferSelect;
+export type ApptRow = typeof appointments.$inferSelect;
 
-function toView(a: ApptRow, patientName: string): AppointmentView {
+export function toView(a: ApptRow, patientName: string): AppointmentView {
   const d = getDoctor(a.doctorId);
   return {
     id: a.id,
@@ -67,7 +68,7 @@ export async function nearestFreeSlots(doctorId: string, date: string, time?: st
   return computeNearestFreeSlots(doctorId, start, time, limit, (d) => map.get(d) ?? new Set());
 }
 
-async function slotIsTaken(doctorId: string, date: string, time: string, excludeId?: string): Promise<boolean> {
+export async function slotIsTaken(doctorId: string, date: string, time: string, excludeId?: string): Promise<boolean> {
   const conds = [eq(appointments.doctorId, doctorId), eq(appointments.date, date), eq(appointments.time, time), eq(appointments.status, "BOOKED")];
   if (excludeId) conds.push(ne(appointments.id, excludeId));
   const [r] = await db.select({ id: appointments.id }).from(appointments).where(and(...conds)).limit(1);
@@ -111,8 +112,9 @@ export async function getPatientAppointments(patientId: string): Promise<Appoint
   return rows.map((r) => toView(r.a, r.name));
 }
 
-export async function listAllAppointments(filter: { doctorId?: string; date?: string }): Promise<AppointmentView[]> {
+export async function listAllAppointments(filter: { doctorId?: string; date?: string; patientId?: string }): Promise<AppointmentView[]> {
   const conds = [];
+  if (filter.patientId) conds.push(eq(appointments.patientId, filter.patientId));
   if (filter.doctorId) conds.push(eq(appointments.doctorId, filter.doctorId));
   if (filter.date) conds.push(eq(appointments.date, filter.date));
   const rows = await db
@@ -124,12 +126,13 @@ export async function listAllAppointments(filter: { doctorId?: string; date?: st
   return rows.map((r) => toView(r.a, r.name));
 }
 
-export async function listChangeLog(limit = 50): Promise<ChangeLogView[]> {
+export async function listChangeLog(limit = 50, filter: { doctorId?: string } = {}): Promise<ChangeLogView[]> {
   const rows = await db
     .select({ c: changeLog, patientName: users.name, doctorId: appointments.doctorId })
     .from(changeLog)
     .leftJoin(appointments, eq(appointments.id, changeLog.appointmentId))
     .leftJoin(users, eq(users.id, appointments.patientId))
+    .where(filter.doctorId ? eq(appointments.doctorId, filter.doctorId) : undefined)
     .orderBy(desc(changeLog.at))
     .limit(Math.min(Math.max(limit, 1), 500));
   return rows.map(({ c, patientName, doctorId }) => ({
@@ -272,6 +275,7 @@ export async function confirmProposal(patientId: string, proposalId: string): Pr
   const [patient] = await db.select({ name: users.name }).from(users).where(eq(users.id, patientId)).limit(1);
   const label = `${patient?.name ?? "Patient"} (patient)`;
 
+  let oldDoctorId: string | undefined;
   try {
     const { appt, action, message } = await db.transaction(async (tx) => {
       const slotFail = async (code: "SLOT_TAKEN" | "INVALID", msg: string) =>
@@ -300,6 +304,7 @@ export async function confirmProposal(patientId: string, proposalId: string): Pr
           .where(and(eq(appointments.id, resolved.appointmentId!), eq(appointments.patientId, patientId), eq(appointments.status, "BOOKED")))
           .for("update");
         if (!cur) throw new ConfirmAbort({ ok: false, code: "NOT_FOUND", message: "That appointment is no longer active.", suggestions: [] });
+        oldDoctorId = cur.doctorId;
         if (input.action === "CANCEL") {
           [row] = await tx.update(appointments).set({ status: "CANCELLED", updatedAt: new Date() }).where(eq(appointments.id, cur.id)).returning();
           act = "CANCELLED";
@@ -329,7 +334,16 @@ export async function confirmProposal(patientId: string, proposalId: string): Pr
       await tx.update(proposals).set({ status: "CONFIRMED" }).where(eq(proposals.id, proposalId));
       return { appt: row, action: act, message: msg };
     });
-    void action;
+    await announceAppointment({
+      kind: action,
+      patientId,
+      doctorId: appt.doctorId,
+      date: action === "CANCELLED" ? (resolved.old?.date ?? appt.date) : appt.date,
+      time: action === "CANCELLED" ? (resolved.old?.time ?? appt.time) : appt.time,
+      old: action === "BOOKED" || !resolved.old ? null : { ...resolved.old, doctorId: oldDoctorId },
+      actorId: patientId,
+      actorLabel: label,
+    }).catch(() => {});
     return { ok: true, message, appointment: toView(appt, patient?.name ?? "") };
   } catch (e) {
     if (e instanceof ConfirmAbort) return e.result;

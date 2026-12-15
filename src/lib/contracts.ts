@@ -1,9 +1,76 @@
 // SHARED CONTRACT between backend, AI and frontend. Change only via the orchestrator.
 import type { DoctorId, SlotIssue } from "./clinic";
 
-export type Role = "PATIENT" | "RECEPTION" | "DOCTOR";
-export type AppointmentStatus = "BOOKED" | "CANCELLED";
-export type ChangeAction = "BOOKED" | "RESCHEDULED" | "CANCELLED" | "SEEDED";
+export type Role = "PATIENT" | "RECEPTION" | "DOCTOR" | "ADMIN";
+export type AppointmentStatus = "BOOKED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
+export type ChangeAction = "BOOKED" | "RESCHEDULED" | "CANCELLED" | "SEEDED" | "COMPLETED" | "NO_SHOW";
+
+/** Patient profile. Health fields go only to the patient themself and to doctors. */
+export interface PatientProfile {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  dateOfBirth: string | null;
+  gender: string | null;
+  emergencyContact: string | null;
+  bloodGroup?: string | null;
+  allergies?: string | null;
+  conditions?: string | null;
+  medications?: string | null;
+  createdAt: string;
+}
+
+export interface MedicalRecordView {
+  id: string;
+  patientId: string;
+  patientName: string;
+  doctorId: string;
+  doctorName: string;
+  authorName: string;
+  appointmentId: string | null;
+  visitDate: string;
+  complaint: string | null;
+  diagnosis: string | null;
+  notes: string | null;
+  prescription: string | null;
+  followUp: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NotificationView {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  link: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface UserAdminView {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  doctorId: string | null;
+  active: boolean;
+  phone: string | null;
+  createdAt: string;
+}
+
+export interface ChatArchiveSummary {
+  id: string;
+  title: string;
+  messageCount: number;
+  createdAt: string;
+}
+
+/** Result of a direct (form / staff screen) booking action. */
+export type DirectResult =
+  | { ok: true; message: string; appointment: AppointmentView }
+  | { ok: false; code: string; message: string; suggestions: SlotSuggestion[] };
 
 export interface SessionUser {
   id: string;

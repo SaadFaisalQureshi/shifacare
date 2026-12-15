@@ -5,7 +5,7 @@ async function main() {
   const { seedDemoData } = await import("../src/server/seed");
   const { closeDb } = await import("../src/db");
   await seedDemoData();
-  console.log("Seeded demo data (8 users, 3 appointments).");
+  console.log("Seeded demo data (9 users, 3 upcoming + 6 past appointments, 5 medical records).");
   await closeDb();
 }
 main().catch((e) => {

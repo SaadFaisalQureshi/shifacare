@@ -4,7 +4,7 @@ import { handle } from "@/server/http";
 import { requireRole } from "@/server/session";
 
 export const POST = handle(async () => {
-  await requireRole("RECEPTION");
+  await requireRole("RECEPTION", "ADMIN");
   await resetDemoData();
   return NextResponse.json({ ok: true });
 });

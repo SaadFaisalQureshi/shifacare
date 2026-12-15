@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { listChangeLog } from "@/server/appointments";
-import { handle } from "@/server/http";
+import { ApiError, handle } from "@/server/http";
 import { requireRole } from "@/server/session";
 
 export const GET = handle(async () => {
-  await requireRole("RECEPTION");
+  const user = await requireRole("RECEPTION", "ADMIN", "DOCTOR");
+  if (user.role === "DOCTOR") {
+    if (!user.doctorId) throw new ApiError(403, "Forbidden");
+    return NextResponse.json(await listChangeLog(50, { doctorId: user.doctorId }));
+  }
   return NextResponse.json(await listChangeLog(50));
 });

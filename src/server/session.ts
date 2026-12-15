@@ -18,7 +18,7 @@ const DUMMY_HASH = "$2b$10$YD3lR1XeKfL/1GG5.wKEseBOxiUe5ostSIMpJZSUvaD2vTIzpt7n2
 export async function login(email: string, password: string): Promise<SessionUser | null> {
   const [u] = await db.select().from(users).where(eq(users.email, email.trim().toLowerCase())).limit(1);
   const ok = await bcrypt.compare(password, u?.passwordHash ?? DUMMY_HASH);
-  if (!u || !ok) return null;
+  if (!u || !ok || !u.active) return null;
   const token = await signSession(u.id, u.role);
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
@@ -38,13 +38,13 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const s = await verifySession((await cookies()).get(SESSION_COOKIE)?.value);
   if (!s) return null;
   const [u] = await db.select().from(users).where(eq(users.id, s.userId)).limit(1);
-  return u ? toSessionUser(u) : null;
+  return u && u.active ? toSessionUser(u) : null;
 }
 
-/** Throws ApiError 401 (no session) or 403 (wrong role). */
-export async function requireRole(role: Role): Promise<SessionUser> {
+/** Throws ApiError 401 (no session) or 403 (role not allowed). */
+export async function requireRole(...roles: Role[]): Promise<SessionUser> {
   const u = await getSessionUser();
   if (!u) throw new ApiError(401, "Not signed in");
-  if (u.role !== role) throw new ApiError(403, "Forbidden");
+  if (!roles.includes(u.role)) throw new ApiError(403, "Forbidden");
   return u;
 }
