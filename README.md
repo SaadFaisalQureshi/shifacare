@@ -1,4 +1,4 @@
-# ShifaCare - AI appointment assistant for a small clinic
+# ShifaCare - AI appointment assistant for a small family clinic
 
 > **AI proposes, backend decides.** Patients chat in English or Roman Urdu to book, reschedule or cancel. The AI can only *propose*. A plain backend endpoint commits the change after the patient presses Confirm.
 
