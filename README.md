@@ -94,7 +94,7 @@ Other scripts: `npm run build`, `npm run start`, `npm run lint`.
 | `SESSION_SECRET` | yes | Signs the session cookie (32+ random characters) |
 | `AI_PROVIDER` | yes | `openai` (primary) or `openrouter` |
 | `OPENAI_API_KEY` | yes (openai) | OpenAI key |
-| `OPENAI_MODEL` | no | Defaults to `gpt-4.1-mini` |
+| `OPENAI_MODEL` | no | Defaults to `gpt-6.1-sol` |
 | `OPENROUTER_API_KEY` | no | Optional fallback provider key |
 | `OPENROUTER_MODEL` | no | Optional fallback model id |
 | `CLINIC_TODAY` | yes | Clinic "today" for all relative dates (demo: `2026-12-15`) |
