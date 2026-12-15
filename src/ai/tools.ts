@@ -1,6 +1,8 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { DOCTORS } from "@/lib/clinic";
+import { formatAppointmentLine, formatEvent } from "./history-format";
+import { getPatientHistory } from "@/server/ai-history";
 import {
   getAvailability,
   getPatientAppointments,
@@ -36,6 +38,19 @@ export function createTools(patientId: string) {
       description: "Get the current patient's own appointments (upcoming booked first). Includes appointment ids.",
       inputSchema: z.object({}),
       execute: async () => getPatientAppointments(patientId),
+    }),
+    get_my_history: tool({
+      description:
+        "Get this patient's own past booking log: past, cancelled, completed and no-show appointments plus the change log (booked/rescheduled/cancelled events), newest first. Use for 'which doctor did I see last time', 'what did I cancel', etc.",
+      inputSchema: z.object({ limit: z.number().int().min(1).max(30).optional().describe("Max entries, default 15") }),
+      execute: async ({ limit }) => {
+        const n = limit ?? 15;
+        const h = await getPatientHistory(patientId, n);
+        return {
+          appointments: h.appointments.slice(0, n).map(formatAppointmentLine),
+          events: h.events.slice(0, n).map(formatEvent),
+        };
+      },
     }),
     propose_change: tool({
       description:

@@ -18,14 +18,24 @@ import {
 } from "@/server/appointments";
 import { loadChat, saveChat } from "@/server/chat";
 import type { SessionUser } from "@/lib/contracts";
+import { getArchivedChatSummaries, getPatientHistory } from "@/server/ai-history";
+import { buildPatientContext } from "./history-format";
+import { detectLang } from "./language";
 import { buildSystemPrompt } from "./prompts/system.v1";
 import {
   EMERGENCY_REPLY,
+  EMERGENCY_REPLY_UR,
   INJECTION_REPLY,
+  INJECTION_REPLY_UR,
   NO_REPLY,
+  NO_REPLY_UR,
   OFF_TOPIC_REPLY,
+  OFF_TOPIC_REPLY_UR,
   TOO_LONG_REPLY,
+  TOO_LONG_REPLY_UR,
+  detectGreeting,
   evaluateGuards,
+  greetingReply,
   isOffTopicOutput,
 } from "./guards";
 import { NOT_CONFIGURED_MESSAGE, UNAVAILABLE_MESSAGE, getModel } from "./model";
@@ -41,9 +51,9 @@ function textOf(m: UIMessage | undefined): string {
     .trim();
 }
 
-function describeAppointments(list: AppointmentView[]): string {
+function describeAppointments(list: AppointmentView[], ur = false): string {
   const booked = list.filter((a) => a.status === "BOOKED");
-  if (booked.length === 0) return "You have no upcoming appointments.";
+  if (booked.length === 0) return ur ? "Aap ki koi upcoming appointment nahi hai." : "You have no upcoming appointments.";
   return booked.map((a) => `- ${a.doctorName} (${a.speciality}): ${formatSlotLong(a.date, a.time)}`).join("\n");
 }
 
@@ -65,6 +75,21 @@ function sanitize(messages: UIMessage[]): UIMessage[] {
       ),
     }))
     .filter((m) => m.parts.length > 0);
+}
+
+/** Short PATIENT CONTEXT block; never throws (history is a nice-to-have). */
+async function loadPatientContext(patientId: string): Promise<string> {
+  const [hist, chats, mine] = await Promise.all([
+    getPatientHistory(patientId, 10).catch(() => null),
+    getArchivedChatSummaries(patientId, 3).catch(() => []),
+    getPatientAppointments(patientId).catch(() => [] as AppointmentView[]),
+  ]);
+  if (!hist && chats.length === 0 && mine.length === 0) return "";
+  return buildPatientContext({
+    upcomingCount: mine.filter((a) => a.status === "BOOKED").length,
+    events: hist?.events ?? [],
+    chatGists: chats,
+  });
 }
 
 export async function handleChat(req: Request, user: SessionUser): Promise<Response> {
@@ -90,6 +115,8 @@ export async function handleChat(req: Request, user: SessionUser): Promise<Respo
   const messages: UIMessage[] = [...history.filter((m) => m.id !== userMessage.id), userMessage];
 
   const pending = await getPendingProposal(patientId).catch(() => null);
+  const ur = detectLang(userText) === "ur";
+  const firstName = user.name.split(" ")[0] || "";
   const guard = evaluateGuards(userText, { hasPendingProposal: !!pending });
 
   const stream = createUIMessageStream({
@@ -115,18 +142,19 @@ export async function handleChat(req: Request, user: SessionUser): Promise<Respo
       // ---- deterministic guards: the model is never called ----
       if (guard) {
         try {
-          if (guard === "emergency") say(EMERGENCY_REPLY);
-          else if (guard === "too_long") say(TOO_LONG_REPLY);
-          else if (guard === "off_topic") say(OFF_TOPIC_REPLY);
+          if (guard === "emergency") say(ur ? EMERGENCY_REPLY_UR : EMERGENCY_REPLY);
+          else if (guard === "too_long") say(ur ? TOO_LONG_REPLY_UR : TOO_LONG_REPLY);
+          else if (guard === "greeting") say(greetingReply(detectGreeting(userText) ?? "hello", ur ? "ur" : "en", firstName));
+          else if (guard === "off_topic") say(ur ? OFF_TOPIC_REPLY_UR : OFF_TOPIC_REPLY);
           else if (guard === "injection") {
             const mine = await getPatientAppointments(patientId).catch(() => []);
-            say(`${INJECTION_REPLY}\n${describeAppointments(mine)}`);
+            say(`${ur ? INJECTION_REPLY_UR : INJECTION_REPLY}\n${describeAppointments(mine, ur)}`);
           } else if (guard === "yes" && pending) {
             const r = await confirmProposal(patientId, pending.proposalId);
             say(r.ok ? r.message : `${r.message}${suggestionsText(r.suggestions)}`);
           } else if (guard === "no" && pending) {
             await cancelProposal(patientId, pending.proposalId);
-            say(NO_REPLY);
+            say(ur ? NO_REPLY_UR : NO_REPLY);
           }
         } catch (e) {
           console.error("[chat] guard failed", (e as Error)?.message);
@@ -144,6 +172,7 @@ export async function handleChat(req: Request, user: SessionUser): Promise<Respo
         return;
       }
 
+      const patientContext = await loadPatientContext(patientId);
       let finished = false;
       let replaced = false;
       // Output guard: each text block is held until it ends, then released only if it stays on topic.
@@ -152,7 +181,7 @@ export async function handleChat(req: Request, user: SessionUser): Promise<Respo
         const recent = sanitize(messages).slice(-MAX_HISTORY_FOR_MODEL);
         const result = streamText({
           model,
-          system: buildSystemPrompt(user.name.split(" ")[0] || "there"),
+          system: buildSystemPrompt(firstName || "there", patientContext),
           messages: await convertToModelMessages(recent),
           tools: createTools(patientId),
           stopWhen: isStepCount(5),
@@ -184,7 +213,7 @@ export async function handleChat(req: Request, user: SessionUser): Promise<Respo
             held.delete(value.id);
             if (isOffTopicOutput(block.text)) {
               console.warn("[chat] output guard replaced an off-topic reply");
-              if (!replaced) say(OFF_TOPIC_REPLY);
+              if (!replaced) say(ur ? OFF_TOPIC_REPLY_UR : OFF_TOPIC_REPLY);
               replaced = true;
             } else if (block.text) {
               writer.write(block.start);

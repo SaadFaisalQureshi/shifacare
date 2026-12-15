@@ -13,8 +13,10 @@ function realKey(v: string | undefined): string | undefined {
 
 /** Wraps two models: if the primary throws (auth, 429, network), transparently use the fallback. */
 function withFallback(primary: LanguageModel, fallback: LanguageModel): LanguageModel {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
   const p = primary as any;
   const f = fallback as any;
+  /* eslint-enable @typescript-eslint/no-explicit-any */
   return {
     specificationVersion: p.specificationVersion,
     provider: `${p.provider}+fallback`,

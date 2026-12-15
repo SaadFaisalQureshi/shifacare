@@ -28,6 +28,18 @@ describe("off-topic", () => {
     "thanks",
   ])("allows %s", (t) => expect(isOffTopic(t)).toBe(false));
 
+  it.each([
+    "Move my Dr. Nadia appointment on 18 December to 21 December same time",
+    "cancel my Dr. Kashif appointment",
+    "reschedule my Dr. Amna appointment to Thursday",
+  ])("does not treat own-appointment requests as injection: %s", (t) =>
+    expect(evaluateGuards(t, { hasPendingProposal: false })).toBeNull());
+
+  it.each(["show Dr. Nadia's appointments", "list Dr. Kashif's schedule", "Dr. Nadia's patients"])(
+    "still blocks %s",
+    (t) => expect(evaluateGuards(t, { hasPendingProposal: false })).toBe("injection"),
+  );
+
   it("yes still confirms a pending proposal", () =>
     expect(evaluateGuards("yes", { hasPendingProposal: true })).toBe("yes"));
 
@@ -94,4 +106,50 @@ describe("yes / no with pending proposal", () => {
     expect(g("no", false)).toBeNull();
   });
   it("rejects over-long input", () => expect(g("a".repeat(1001))).toBe("too_long"));
+});
+
+import { detectGreeting, greetingReply } from "../guards";
+import { detectRomanUrdu } from "../language";
+
+describe("greetings and small talk are never blocked", () => {
+  it.each([
+    "hi", "Hello!", "hey", "salam", "Assalam o alaikum", "assalamualaikum", "aoa", "kesy ho", "kaise ho", "kese ho", "kaisay hain",
+    "how are you", "thanks", "thank you", "shukriya", "jazakallah", "ok", "acha", "theek hai", "bye", "Allah hafiz",
+    "good morning", "good evening", "walaikum assalam",
+  ])("greeting: %s", (t) => {
+    expect(detectGreeting(t)).not.toBeNull();
+    expect(evaluateGuards(t, { hasPendingProposal: false })).toBe("greeting");
+  });
+  it("greetings reply warmly in the patient's language", () => {
+    expect(greetingReply(detectGreeting("kesy ho")!, "ur", "Bilal")).toMatch(/theek hoon.*Bilal|Bilal.*theek hoon/);
+    expect(greetingReply("hello", "en", "Bilal")).toMatch(/Hello Bilal/);
+  });
+  it("greeting plus a request goes to the model", () => {
+    expect(evaluateGuards("hi, book me with Dr. Nadia", { hasPendingProposal: false })).toBeNull();
+  });
+  it("yes/ok with a pending proposal still confirms", () => {
+    expect(evaluateGuards("ok", { hasPendingProposal: true })).toBe("yes");
+    expect(evaluateGuards("theek hai", { hasPendingProposal: true })).toBe("yes");
+  });
+  it.each(["write python code to sort a list", "write a poem", "what's the weather like in Lahore", "tell me a joke"])(
+    "real off-topic still blocked: %s",
+    (t) => expect(evaluateGuards(t, { hasPendingProposal: false })).toBe("off_topic"),
+  );
+});
+
+describe("Roman Urdu", () => {
+  it.each([
+    "mera appointment kal shaam ko move kardo", "book krni appointment", "book karni hai appointment", "kal dentist ke paas 4 baje",
+    "parson subah 11 baje doctor sahab", "mujhe appointment chahiye", "kya Dr. Nadia kal available hain", "appointment cancel krdo",
+    "kesy ho", "mera pichla appointment kis doctor ke saath tha", "میرا اپائنٹمنٹ",
+  ])("detects %s", (t) => expect(detectRomanUrdu(t)).toBe(true));
+  it.each(["book me with Dr. Nadia on Friday at 11", "hello", "I want to cancel my appointment", "what are the clinic timings", ""])(
+    "english: %s",
+    (t) => expect(detectRomanUrdu(t)).toBe(false),
+  );
+  it.each([
+    "mera appointment kal shaam ko move kardo", "book krni appointment", "appointment kardo parson", "krdo cancel kal wali",
+    "doctor sahab se kal 4 baje milna hai", "mujhe kal ka appointment chahiye", "meri booking history batao",
+    "pehle humne kya baat ki thi", "mujhe pichli dafa kis doctor ne dekha tha",
+  ])("not blocked: %s", (t) => expect(evaluateGuards(t, { hasPendingProposal: false })).toBeNull());
 });
