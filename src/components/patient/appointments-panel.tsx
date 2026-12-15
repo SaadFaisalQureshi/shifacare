@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, Clock, Stethoscope } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,12 +11,28 @@ export function AppointmentsPanel() {
   const [items, setItems] = useState<AppointmentView[] | null>(null);
   const [error, setError] = useState(false);
   const [open, setOpen] = useState(true);
+  const [flash, setFlash] = useState<Set<string>>(new Set());
+  const prev = useRef<Map<string, string> | null>(null);
+
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 1023px)").matches) setOpen(false);
+  }, []);
 
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/appointments/mine", { cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));
-      setItems((await res.json()) as AppointmentView[]);
+      const list = (await res.json()) as AppointmentView[];
+      const next = new Map(list.map((a) => [a.id, `${a.date}|${a.time}|${a.status}`]));
+      if (prev.current) {
+        const changed = list.filter((a) => prev.current!.get(a.id) !== next.get(a.id)).map((a) => a.id);
+        if (changed.length) {
+          setFlash(new Set(changed));
+          setTimeout(() => setFlash(new Set()), 3000);
+        }
+      }
+      prev.current = next;
+      setItems(list);
       setError(false);
     } catch {
       setError(true);
@@ -65,7 +81,7 @@ export function AppointmentsPanel() {
         {items?.map((a) => (
           <article
             key={a.id}
-            className={`animate-in fade-in rounded-xl border p-3.5 duration-300 ${a.status === "CANCELLED" ? "bg-muted/50 opacity-70" : "bg-background"}`}
+            className={`animate-in fade-in rounded-xl border p-3.5 transition-shadow duration-500 ${flash.has(a.id) ? "ring-2 ring-green-500 bg-green-50 dark:bg-green-950/30 " : ""}${a.status === "CANCELLED" ? "bg-muted/50 opacity-70" : "bg-background"}`}
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
