@@ -8,6 +8,18 @@ import { formatDateLong } from "@/lib/clinic";
 import type { ConfirmResult, ProposalCard, SlotSuggestion } from "@/lib/contracts";
 import { SuggestionChips } from "./suggestion-chips";
 import { refreshAppointments } from "./events";
+import { buildAnnouncement } from "@/lib/announce-text";
+import { announce } from "@/lib/voice";
+
+const KIND = { BOOK: "BOOKED", RESCHEDULE: "RESCHEDULED", CANCEL: "CANCELLED" } as const;
+
+/** Speaks the outcome (booked / not booked) in English and Urdu, with a chime. */
+function voiceResult(card: ProposalCard, r: ConfirmResult | null) {
+  const slot = card.action === "CANCEL" ? card.old : card.new;
+  const base = { audience: "patient" as const, doctorId: card.doctorId, date: slot?.date, time: slot?.time, action: card.action };
+  if (r && r.ok) announce(buildAnnouncement({ ...base, kind: KIND[card.action] }), "success");
+  else announce(buildAnnouncement({ ...base, kind: "FAILED", failCode: r && !r.ok ? r.code : null }), "error");
+}
 
 type Phase =
   | { k: "idle" }
@@ -52,6 +64,7 @@ export function ConfirmationCard({
         return;
       }
       const r = data as ConfirmResult | null;
+      voiceResult(card, r);
       if (r && r.ok) {
         setPhase({ k: "done", text: r.message });
         toast.success(r.message);

@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { db } from "@/db";
 import { emailOutbox, notifications, users } from "@/db/schema";
 import { formatSlotLong, getDoctor } from "@/lib/clinic";
+import { buildAnnouncement, type Announcement } from "@/lib/announce-text";
 import type { NotificationView, Role } from "@/lib/contracts";
 
 /** Event kinds that trigger notifications. */
@@ -65,10 +66,10 @@ function background(work: () => Promise<unknown>) {
 // ---------------- in-app ----------------
 
 export async function createNotifications(
-  rows: { userId: string; kind: NotifyKind; title: string; body: string; link?: string | null }[],
+  rows: { userId: string; kind: NotifyKind; title: string; body: string; link?: string | null; speech?: Announcement | null }[],
 ): Promise<void> {
   if (rows.length === 0) return;
-  await db.insert(notifications).values(rows.map((r) => ({ ...r, link: r.link ?? null })));
+  await db.insert(notifications).values(rows.map((r) => ({ ...r, link: r.link ?? null, speech: r.speech ?? null })));
 }
 
 export async function listNotifications(userId: string, limit = 30): Promise<{ items: NotificationView[]; unread: number }> {
@@ -90,6 +91,7 @@ export async function listNotifications(userId: string, limit = 30): Promise<{ i
       title: n.title,
       body: n.body,
       link: n.link,
+      speech: (n.speech as Announcement | null) ?? null,
       read: n.readAt !== null,
       createdAt: n.createdAt.toISOString(),
     })),
@@ -166,10 +168,15 @@ export async function announceAppointment(ev: ApptEvent): Promise<void> {
         ? `${patientName} with ${doctorName}: ${oldSlot} → ${slot}. By ${ev.actorLabel}.`
         : `${patientName} with ${doctorName} on ${slot} was ${VERB[ev.kind]}. By ${ev.actorLabel}.`;
 
-    const people = [...(patient ? [{ ...patient, body: forPatient }] : []), ...staff.map((s) => ({ ...s, body: forStaff }))];
+    const speechFor = (audience: "patient" | "staff") =>
+      buildAnnouncement({ kind: ev.kind, audience, doctorId: ev.doctorId, date: ev.date, time: ev.time, patientName });
+    const people = [
+      ...(patient ? [{ ...patient, body: forPatient, speech: speechFor("patient") }] : []),
+      ...staff.map((s) => ({ ...s, body: forStaff, speech: speechFor("staff") })),
+    ];
 
     await createNotifications(
-      people.filter((p) => p.id !== ev.actorId).map((p) => ({ userId: p.id, kind: ev.kind, title, body: p.body, link: HOME[p.role] })),
+      people.filter((p) => p.id !== ev.actorId).map((p) => ({ userId: p.id, kind: ev.kind, title, body: p.body, link: HOME[p.role], speech: p.speech })),
     );
 
     // Book / cancel / reschedule emails go to patient, doctor and front desk (the actor too, as a receipt).

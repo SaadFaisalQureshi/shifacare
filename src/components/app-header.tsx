@@ -1,6 +1,7 @@
 import { CalendarDays } from "lucide-react";
 import { Brand } from "@/components/brand/logo";
 import { LogoutButton } from "@/components/logout-button";
+import { NotificationCenter } from "@/components/notifications/notification-center";
 import { Badge } from "@/components/ui/badge";
 import { DAY_NAMES, formatDateShort, weekday } from "@/lib/clinic";
 import type { SessionUser } from "@/lib/contracts";
@@ -26,6 +27,7 @@ export function AppHeader({ user, clinicDate }: { user: SessionUser; clinicDate:
             <div className="text-sm font-medium">{user.name}</div>
           </div>
           <Badge variant="secondary">{ROLE_LABEL[user.role]}</Badge>
+          <NotificationCenter />
           <LogoutButton />
         </div>
       </div>

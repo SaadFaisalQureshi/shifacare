@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { checkSlotRules, upcomingCalendar, formatSlotLong, slotTimes, getDoctor, addDays } from "./clinic";
+import { checkSlotRules, upcomingCalendar, formatSlotLong, slotTimes, getDoctor, addDays } from "../clinic";
 
 describe("clinic rules (CLINIC_TODAY=2026-12-15)", () => {
   it("maps relative days correctly", () => {

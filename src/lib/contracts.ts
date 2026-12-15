@@ -45,6 +45,8 @@ export interface NotificationView {
   title: string;
   body: string;
   link: string | null;
+  /** Spoken text for the voice announcer (null for older/generic notifications). */
+  speech: { en: string; ur: string; roman: string } | null;
   read: boolean;
   createdAt: string;
 }

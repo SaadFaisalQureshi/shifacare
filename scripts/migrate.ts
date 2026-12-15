@@ -30,6 +30,7 @@ const STATEMENTS = [
      link text,
      read_at timestamptz,
      created_at timestamptz NOT NULL DEFAULT now())`,
+  `ALTER TABLE notifications ADD COLUMN IF NOT EXISTS speech jsonb`,
   `CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, created_at)`,
 
   `CREATE TABLE IF NOT EXISTS email_outbox (
