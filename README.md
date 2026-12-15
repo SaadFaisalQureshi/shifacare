@@ -36,7 +36,7 @@
 
 - Next.js 16 (App Router) + TypeScript
 - Tailwind CSS v4 + shadcn/ui
-- Vercel AI SDK v7 with OpenAI `gpt-4.1-mini` (optional OpenRouter fallback)
+- Vercel AI SDK v7 with OpenAI `gpt-6.1-sol` (optional OpenRouter fallback)
 - Drizzle ORM + PostgreSQL (Supabase, transaction pooler)
 - `jose` signed-cookie sessions + `bcrypt` password hashes
 - Vitest (185 tests)
