@@ -66,6 +66,7 @@ export const appointments = pgTable(
   (t) => [
     // Hard double-booking guarantee: one BOOKED row per doctor/date/time.
     uniqueIndex("appointments_active_slot_uq").on(t.doctorId, t.date, t.time).where(sql`${t.status} = 'BOOKED'`),
+    uniqueIndex("appointments_patient_slot_uq").on(t.patientId, t.date, t.time).where(sql`${t.status} = 'BOOKED'`),
     index("appointments_patient_idx").on(t.patientId),
   ],
 );

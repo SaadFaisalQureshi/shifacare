@@ -289,7 +289,7 @@ export function Chat({ firstName }: { firstName: string }) {
           disabled={busy}
           placeholder={hasConversation ? "Write a message…" : "Can I see the dentist on Wednesday?"}
         />
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="patient-composer-actions">
           <VoiceControl messages={messages} busy={busy} onTranscript={send} onInterim={setInput} />
           <Button type="submit" className="patient-send" disabled={busy || !input.trim()} aria-label="Send message">
             Send {busy ? <Loader2 className="animate-spin" aria-hidden /> : <ArrowRight aria-hidden />}

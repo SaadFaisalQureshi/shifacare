@@ -1093,3 +1093,340 @@ body *:hover {
     display: none;
   }
 }
+
+/* ------------------------------------------------------------------
+   Mobile refinements
+   ------------------------------------------------------------------ */
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.clinic-shell,
+.clinic-header-inner {
+  padding-inline: max(var(--clinic-gutter), env(safe-area-inset-left), env(safe-area-inset-right));
+}
+
+.clinic-header-inner {
+  position: relative;
+}
+
+.patient-composer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .5rem;
+}
+
+.voice-control {
+  min-width: 0;
+}
+
+.voice-hint {
+  overflow-wrap: anywhere;
+}
+
+@media (width < 48rem) {
+  /* Header: tighter row, bigger tap targets, nothing clipped */
+  .clinic-header-inner {
+    padding-top: max(.55rem, env(safe-area-inset-top));
+  }
+
+  .clinic-home {
+    min-width: 0;
+  }
+
+  .clinic-header-actions {
+    min-width: 0;
+    gap: .5rem;
+  }
+
+  .clinic-signout {
+    padding-inline: .6rem;
+  }
+
+  .clinic-nav a {
+    font-size: .8rem;
+  }
+
+  /* Notification dropdown: anchor to the header, never off-screen */
+  .clinic-header .notif-root {
+    position: static;
+  }
+
+  .clinic-header .notif-panel {
+    top: calc(100% + .25rem);
+    right: var(--clinic-gutter);
+    left: var(--clinic-gutter);
+    width: auto;
+    max-height: calc(100dvh - 9rem);
+    overflow-y: auto;
+  }
+
+  .notif-list {
+    max-height: 45dvh;
+  }
+
+  .notif-action,
+  .notif-select {
+    min-height: 2.75rem;
+  }
+
+  .notif-select {
+    font-size: 1rem;
+  }
+
+  /* Headlines scale down so long words do not break mid-word */
+  .login-main h1,
+  .patient-greeting h1,
+  .staff-hero h1,
+  .clinic-not-found h1 {
+    font-size: clamp(2.1rem, 9.5vw, 2.6rem);
+    letter-spacing: -.06em;
+  }
+
+  .login-feature-copy h2 {
+    font-size: clamp(1.9rem, 8vw, 2.25rem);
+  }
+
+  .patient-chat-active .patient-greeting h1 {
+    font-size: clamp(1.7rem, 7vw, 2rem);
+  }
+
+  .login-feature-copy {
+    padding: 1.4rem 1.25rem 1.25rem;
+  }
+
+  .login-demo-options button {
+    flex: 1 1 100%;
+  }
+
+  /* Composer: textarea on top, controls on their own full-width row */
+  .patient-chat-active .patient-composer,
+  .patient-composer {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+  }
+
+  .patient-composer-actions {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    min-width: 0;
+  }
+
+  .voice-control {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    row-gap: .35rem;
+  }
+
+  .voice-lang {
+    max-width: 8.5rem;
+    font-size: 1rem;
+  }
+
+  .voice-hint {
+    flex-basis: 100%;
+    max-width: none;
+    order: 5;
+  }
+
+  .patient-send {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 2.75rem;
+    min-width: 6rem;
+  }
+
+  .patient-chat-active .patient-send {
+    padding-inline: 1rem;
+  }
+
+  .patient-transcript {
+    max-height: clamp(14rem, calc(100dvh - 22rem), 40rem);
+  }
+
+  .patient-examples {
+    width: 100%;
+  }
+
+  .patient-examples button {
+    flex: 1 1 100%;
+  }
+
+  .patient-appointments {
+    padding: 1rem;
+  }
+
+  /* Reception */
+  .staff-hero {
+    padding: 1.15rem;
+  }
+
+  .staff-actions > button,
+  .staff-actions .staff-reset {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .staff-stat {
+    padding: .75rem;
+  }
+
+  .staff-stat .staff-stat-icon {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .staff-filters {
+    align-items: stretch;
+  }
+
+  .staff-filters label {
+    flex: 1 1 100%;
+  }
+
+  .staff-filters > button {
+    flex: 1 1 auto;
+  }
+
+  .staff-filter-count {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  .staff-history-heading {
+    padding: .85rem 1rem;
+  }
+}
+
+/* Narrow phones: the header date would crowd out bell and sign-out */
+@media (width < 27rem) {
+  .clinic-header-actions .clinic-date {
+    display: none;
+  }
+
+  .clinic-header-inner {
+    gap: .4rem .5rem;
+  }
+
+  .staff-stat .staff-stat-icon {
+    display: none;
+  }
+
+  .staff-stat span.uppercase {
+    letter-spacing: .02em;
+  }
+}
+
+/* Inputs must be 16px+ on touch screens to stop iOS Safari zooming on focus */
+@media (pointer: coarse) {
+  select,
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea {
+    font-size: max(1rem, 16px);
+  }
+}
+
+/* Voice language select sits on the navy composer: force readable ink on cream */
+.voice-lang {
+  min-height: 2.75rem;
+  border-color: #afbddf;
+  background-color: #fffdf8;
+  color: var(--clinic-ink);
+  color-scheme: light;
+}
+
+.voice-lang option {
+  background: #fffdf8;
+  color: var(--clinic-ink);
+}
+
+.voice-lang:focus-visible {
+  outline: 2px solid var(--clinic-cream);
+  outline-offset: 2px;
+}
+
+/* Voice states */
+.voice-btn[data-state="idle"] {
+  border-color: #afbddf;
+  background: transparent;
+  color: var(--clinic-cream);
+}
+.voice-btn[data-state="idle"]:hover {
+  background: rgb(255 244 220 / .12);
+}
+.voice-btn[data-state="listening"] {
+  border-color: #ef4444;
+  background: #ef4444;
+  color: #fff;
+}
+.voice-btn[data-state="thinking"],
+.voice-btn[data-state="speaking"] {
+  border-color: var(--clinic-cream);
+  background: var(--clinic-navy);
+  color: var(--clinic-cream);
+}
+.voice-btn:focus-visible {
+  outline-color: var(--clinic-cream);
+}
+
+.voice-ring {
+  background: rgb(239 68 68 / .45);
+  animation: voice-ping 1.2s cubic-bezier(0, 0, .2, 1) infinite;
+}
+
+.voice-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 2rem;
+  padding: 0 .75rem;
+  border-radius: 999px;
+  border: 1px solid rgb(255 244 220 / .35);
+  background: rgb(255 244 220 / .12);
+  color: var(--clinic-cream);
+  font-size: .8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.voice-pill[data-state="listening"] {
+  border-color: #ef4444;
+  background: rgb(239 68 68 / .28);
+}
+
+.voice-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: .9rem;
+}
+.voice-eq i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--clinic-cream);
+  transform-origin: bottom;
+  animation: voice-eq 0.9s ease-in-out infinite;
+}
+.voice-eq i:nth-child(2) { animation-delay: .15s; }
+.voice-eq i:nth-child(3) { animation-delay: .3s; }
+
+@keyframes voice-ping {
+  75%, 100% { transform: scale(1.7); opacity: 0; }
+}
+@keyframes voice-eq {
+  0%, 100% { transform: scaleY(.3); }
+  50% { transform: scaleY(1); }
+}
+
+@media (width < 22.5rem) {
+  .voice-pill { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-ring { animation: none; }
+  .voice-eq i { animation: none; transform: scaleY(.65); }
+}

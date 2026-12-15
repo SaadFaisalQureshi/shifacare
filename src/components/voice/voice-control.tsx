@@ -1,7 +1,7 @@
 "use client";
 
 import type { UIMessage } from "ai";
-import { Mic, Volume2 } from "lucide-react";
+import { Loader2, Mic, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { speakReply, stopSpeaking, unlockAudio } from "@/lib/voice";
 
@@ -9,9 +9,10 @@ import { speakReply, stopSpeaking, unlockAudio } from "@/lib/voice";
  * Hands-free voice booking for patients (free, browser-only):
  *  1. Tap the mic and speak ("Kal Dr. Nadia ke saath appointment book kardo" / "Cancel my appointment").
  *  2. The transcript is sent to the assistant like a typed message (same guards and tools).
- *  3. The reply — including the confirmation card summary — is read aloud, then the mic reopens.
- *  4. Saying "haan" / "yes" confirms the pending change and "nahi" / "no" declines it (server-side
- *     yes/no guard), so a booking or cancellation always needs the patient's explicit confirmation.
+ *  3. The reply — including the confirmation card summary — is read aloud.
+ *  4. Siri-like single turn: the session ends after the reply. Only when the reply asks for
+ *     confirmation does the mic reopen once; "haan" / "yes" confirms the pending change and "nahi" /
+ *     "no" declines it (server-side yes/no guard), then the session ends.
  * Uses the Web Speech API (SpeechRecognition): Chrome, Edge, Safari. Hidden where unsupported.
  */
 
@@ -78,6 +79,17 @@ export function spokenReply(m: UIMessage, urdu: boolean): string {
   return out.join(" ");
 }
 
+/** True when the assistant message holds a successful confirmation card (a pending yes/no). */
+export function hasPendingCard(m: UIMessage): boolean {
+  return (m.parts as unknown as PartLike[]).some(
+    (p) => p.type === "tool-propose_change" && p.state === "output-available" && !!p.output?.ok && !!p.output.card?.summary,
+  );
+}
+
+type Phase = "idle" | "listening" | "thinking" | "speaking";
+const LISTEN_TIMEOUT_MS = 8000;
+const THINK_TIMEOUT_MS = 45000;
+
 export function VoiceControl({
   messages,
   busy,
@@ -93,19 +105,60 @@ export function VoiceControl({
   const [lang, setLang] = useState<Lang>(() =>
     typeof window !== "undefined" && window.localStorage.getItem(LANG_KEY) === "en-IN" ? "en-IN" : "ur-PK",
   );
-  const [handsFree, setHandsFree] = useState(false);
-  const [listening, setListening] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
+  const [phase, setPhase] = useState<Phase>("idle");
   const [hint, setHint] = useState<string | null>(null);
   const rec = useRef<Recognizer | null>(null);
-  const handsFreeRef = useRef(false);
+  const listenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const thinkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sessionRef = useRef(0); // bumped whenever a session ends; stale async work compares against it
+  const activeRef = useRef(false);
+  const followUpUsed = useRef(false);
   const spokenIds = useRef<Set<string> | null>(null);
   const sentByVoice = useRef(false);
+  const listenRef = useRef<() => void>(() => {});
 
   // Remember which assistant messages already existed so old history is never read aloud.
   useEffect(() => {
     if (spokenIds.current === null && messages.length) spokenIds.current = new Set(messages.map((m) => m.id));
   }, [messages]);
+
+  const clearTimers = useCallback(() => {
+    if (listenTimer.current) clearTimeout(listenTimer.current);
+    if (thinkTimer.current) clearTimeout(thinkTimer.current);
+    listenTimer.current = null;
+    thinkTimer.current = null;
+  }, []);
+
+  const killRec = useCallback(() => {
+    const r = rec.current;
+    rec.current = null;
+    if (r) {
+      r.onresult = null;
+      r.onerror = null;
+      r.onend = null;
+      try {
+        r.abort();
+      } catch {
+        /* already stopped */
+      }
+    }
+  }, []);
+
+  /** End the whole voice session: mic off, speech off, back to idle. */
+  const endSession = useCallback(
+    (message?: string) => {
+      sessionRef.current += 1;
+      activeRef.current = false;
+      followUpUsed.current = false;
+      sentByVoice.current = false;
+      clearTimers();
+      killRec();
+      stopSpeaking();
+      setPhase("idle");
+      setHint(message ?? null);
+    },
+    [clearTimers, killRec],
+  );
 
   const listen = useCallback(() => {
     const Ctor = recognizerCtor();
@@ -117,6 +170,7 @@ export function VoiceControl({
     r.continuous = false;
     r.maxAlternatives = 1;
     let finalText = "";
+    let failure: string | null = null;
     r.onresult = (e) => {
       let interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -128,84 +182,101 @@ export function VoiceControl({
     };
     r.onerror = (e) => {
       if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-        setHint("Microphone is blocked. Allow it from the browser's address bar.");
-        handsFreeRef.current = false;
-        setHandsFree(false);
-      } else if (e.error === "no-speech") setHint("I didn't hear anything. Tap the mic and try again.");
-      else if (e.error !== "aborted") setHint("Voice input stopped. Tap the mic to try again.");
+        failure = "Microphone is blocked. Allow it from the browser's address bar.";
+      } else if (e.error === "no-speech") failure = "I didn't hear anything. Tap the mic and try again.";
+      else if (e.error !== "aborted") failure = "Voice input stopped. Tap the mic to try again.";
     };
     r.onend = () => {
+      if (rec.current !== r) return;
       rec.current = null;
-      setListening(false);
+      if (listenTimer.current) clearTimeout(listenTimer.current);
+      listenTimer.current = null;
       const text = finalText.trim();
-      if (text) {
+      if (text && !failure) {
         setHint(null);
         sentByVoice.current = true;
+        setPhase("thinking");
+        const session = sessionRef.current;
+        thinkTimer.current = setTimeout(() => {
+          if (sessionRef.current === session) endSession("No reply received. Tap the mic to try again.");
+        }, THINK_TIMEOUT_MS);
         onTranscript(text);
       } else {
         onInterim("");
-        // Nothing heard: leave voice mode so the mic doesn't stay hot.
-        handsFreeRef.current = false;
-        setHandsFree(false);
+        endSession(failure ?? "I didn't catch that. Tap the mic and try again.");
       }
     };
     rec.current = r;
     setHint(null);
-    setListening(true);
+    setPhase("listening");
     try {
       r.start();
+      // Safety: never keep the mic open indefinitely.
+      listenTimer.current = setTimeout(() => {
+        try {
+          r.stop();
+        } catch {
+          /* ignore */
+        }
+      }, LISTEN_TIMEOUT_MS);
     } catch {
-      rec.current = null;
-      setListening(false);
+      endSession("Voice input could not start. Tap the mic to try again.");
     }
-  }, [lang, onInterim, onTranscript]);
+  }, [lang, onInterim, onTranscript, endSession]);
 
-  const stopAll = useCallback(() => {
-    handsFreeRef.current = false;
-    setHandsFree(false);
-    rec.current?.abort();
-    rec.current = null;
-    setListening(false);
-    stopSpeaking();
-    setSpeaking(false);
-  }, []);
-
-  // When an assistant reply to a voice turn finishes, read it aloud, then reopen the mic.
   useEffect(() => {
-    if (busy || !handsFreeRef.current || !sentByVoice.current) return;
+    listenRef.current = listen;
+  }, [listen]);
+
+  // When the assistant reply to a voice turn finishes, read it aloud; reopen the mic only for a yes/no.
+  useEffect(() => {
+    if (busy || !activeRef.current || !sentByVoice.current) return;
     const last = messages[messages.length - 1];
     if (!last || last.role !== "assistant") return;
     const seen = (spokenIds.current ??= new Set());
     if (seen.has(last.id)) return;
     seen.add(last.id);
     sentByVoice.current = false;
+    if (thinkTimer.current) clearTimeout(thinkTimer.current);
+    thinkTimer.current = null;
     const text = spokenReply(last, lang === "ur-PK");
-    let cancelled = false;
-    const run = async () => {
-      setSpeaking(true);
+    const pending = hasPendingCard(last);
+    const session = sessionRef.current;
+    void (async () => {
+      setPhase("speaking");
       await speakReply(text);
-      if (cancelled) return;
-      setSpeaking(false);
-      if (handsFreeRef.current) listen();
-    };
-    void run();
-    return () => {
-      cancelled = true;
-    };
-  }, [messages, busy, lang, listen]);
+      if (sessionRef.current !== session || !activeRef.current) return;
+      if (pending && !followUpUsed.current) {
+        followUpUsed.current = true;
+        listenRef.current();
+      } else endSession();
+    })();
+  }, [messages, busy, lang, endSession]);
 
-  useEffect(() => () => rec.current?.abort(), []);
+  useEffect(
+    () => () => {
+      sessionRef.current += 1;
+      if (listenTimer.current) clearTimeout(listenTimer.current);
+      if (thinkTimer.current) clearTimeout(thinkTimer.current);
+      killRec();
+      stopSpeaking();
+    },
+    [killRec],
+  );
 
   if (!supported) return null;
 
   function toggle() {
     unlockAudio();
-    if (handsFree || listening || speaking) {
-      stopAll();
+    if (phase !== "idle") {
+      endSession();
+      onInterim("");
       return;
     }
-    handsFreeRef.current = true;
-    setHandsFree(true);
+    sessionRef.current += 1;
+    activeRef.current = true;
+    followUpUsed.current = false;
+    sentByVoice.current = false;
     listen();
   }
 
@@ -214,16 +285,17 @@ export function VoiceControl({
     window.localStorage.setItem(LANG_KEY, l);
   }
 
-  const label = listening ? "Listening… tap to stop" : speaking ? "Speaking… tap to stop" : handsFree ? "Voice mode on, tap to stop" : "Speak your request";
+  const pill = { idle: "", listening: "Listening…", thinking: "Thinking…", speaking: "Speaking… tap to stop" }[phase];
+  const label = { idle: "Tap to speak", listening: "Listening, tap to stop", thinking: "Thinking, tap to cancel", speaking: "Speaking, tap to stop" }[phase];
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="voice-control flex items-center gap-2" data-phase={phase}>
       <select
         aria-label="Voice input language"
         value={lang}
         onChange={(e) => changeLang(e.target.value as Lang)}
-        disabled={listening}
-        className="h-10 rounded-full border border-border bg-background px-2 text-sm"
+        disabled={phase !== "idle"}
+        className="voice-lang h-11 rounded-full border border-border bg-background px-3 text-sm"
       >
         {LANGS.map((l) => (
           <option key={l.value} value={l.value}>
@@ -234,29 +306,38 @@ export function VoiceControl({
       <button
         type="button"
         onClick={toggle}
-        disabled={busy && !handsFree}
-        aria-pressed={handsFree}
+        disabled={busy && phase === "idle"}
+        aria-pressed={phase !== "idle"}
         aria-label={label}
         title={label}
-        className={`relative inline-flex size-11 shrink-0 items-center justify-center rounded-full border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 ${
-          listening
-            ? "border-red-500 bg-red-500 text-white"
-            : handsFree
-              ? "border-primary bg-primary text-primary-foreground"
-              : "border-border bg-card text-foreground hover:bg-muted"
-        }`}
+        data-state={phase}
+        className="voice-btn relative inline-flex size-11 shrink-0 items-center justify-center rounded-full border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
       >
-        {listening && <span className="absolute inset-0 animate-ping rounded-full bg-red-500/40" aria-hidden />}
-        {speaking ? (
+        {phase === "listening" && <span className="voice-ring absolute inset-0 rounded-full" aria-hidden />}
+        {phase === "thinking" ? (
+          <Loader2 className="relative size-5 animate-spin motion-reduce:animate-none" aria-hidden />
+        ) : phase === "speaking" ? (
           <Volume2 className="relative size-5" aria-hidden />
         ) : (
           <Mic className="relative size-5" aria-hidden />
         )}
       </button>
+      {phase !== "idle" && (
+        <span className="voice-pill" data-state={phase} aria-hidden>
+          {phase === "speaking" && (
+            <span className="voice-eq" aria-hidden>
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
+          {pill}
+        </span>
+      )}
       <span className="sr-only" role="status" aria-live="polite">
-        {listening ? "Listening" : speaking ? "Speaking" : ""}
+        {pill}
       </span>
-      {hint && <span className="max-w-48 text-xs text-muted-foreground">{hint}</span>}
+      {hint && <span className="voice-hint max-w-48 text-xs text-muted-foreground">{hint}</span>}
     </div>
   );
 }

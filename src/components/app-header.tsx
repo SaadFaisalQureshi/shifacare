@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, Clock3, History, LayoutGrid, LogIn, MapPin, MessageSquare } from "lucide-react";
+import { CalendarDays, Clock3, FileText, History, LayoutGrid, LogIn, Mail, MapPin, MessageSquare, Users } from "lucide-react";
 import { Brand } from "@/components/brand/logo";
 import { LogoutButton } from "@/components/logout-button";
 import { NotificationCenter } from "@/components/notifications/notification-center";
@@ -22,8 +22,20 @@ const STAFF_NAV = [
   { id: "change-history", label: "Change history", Icon: History },
 ];
 
+const DOCTOR_NAV = [
+  { id: "today", label: "Today", Icon: CalendarDays },
+  { id: "patients", label: "Patients", Icon: Users },
+  { id: "records", label: "Records", Icon: FileText },
+];
+const ADMIN_NAV = [
+  { id: "overview", label: "Overview", Icon: LayoutGrid },
+  { id: "users", label: "Users", Icon: Users },
+  { id: "emails", label: "Email log", Icon: Mail },
+];
+const NAV_BY_ROLE = { PATIENT: PATIENT_NAV, RECEPTION: STAFF_NAV, DOCTOR: DOCTOR_NAV, ADMIN: ADMIN_NAV } as const;
+
 export function AppHeader({ user, clinicDate }: { user?: SessionUser; clinicDate?: string }) {
-  const links = user ? (user.role === "PATIENT" ? PATIENT_NAV : STAFF_NAV) : SIGN_IN_NAV;
+  const links = user ? NAV_BY_ROLE[user.role] : SIGN_IN_NAV;
   return (
     <header className="clinic-header">
       <a className="clinic-skip-link" href="#main-content">Skip to content</a>

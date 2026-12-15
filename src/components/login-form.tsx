@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { homeFor } from "@/lib/home";
 import type { SessionUser } from "@/lib/contracts";
 
 const PASSWORD = "Demo123!";
@@ -42,7 +43,7 @@ export function LoginForm() {
         return;
       }
       const data = (await res.json()) as { user: SessionUser };
-      router.push(data.user.role === "PATIENT" ? "/patient" : "/reception");
+      router.push(homeFor(data.user.role));
       router.refresh();
     } catch {
       setError("Could not reach the server. Please try again.");

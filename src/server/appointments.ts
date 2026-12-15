@@ -75,6 +75,18 @@ export async function slotIsTaken(doctorId: string, date: string, time: string, 
   return !!r;
 }
 
+/** A patient can't be in two places at once: their other BOOKED appointment at this date/time, if any. */
+export async function patientClash(patientId: string, date: string, time: string, excludeId?: string): Promise<string | null> {
+  const conds = [eq(appointments.patientId, patientId), eq(appointments.date, date), eq(appointments.time, time), eq(appointments.status, "BOOKED")];
+  if (excludeId) conds.push(ne(appointments.id, excludeId));
+  const [r] = await db.select({ doctorId: appointments.doctorId }).from(appointments).where(and(...conds)).limit(1);
+  return r ? r.doctorId : null;
+}
+
+export function clashMessage(doctorId: string, date: string, time: string): string {
+  return `You already have an appointment with ${getDoctor(doctorId)?.name ?? "another doctor"} on ${formatSlotLong(date, time)}. Please pick a different time.`;
+}
+
 // ---------- availability ----------
 export async function getAvailability(doctorId: string, date: string): Promise<AvailabilityResult> {
   const doctor = getDoctor(doctorId);
@@ -217,6 +229,8 @@ export async function proposeChange(patientId: string, input: ProposalInput): Pr
         `${doctor.name} is already booked at ${formatSlotLong(newSlot.date, newSlot.time)}.`,
         await nearestFreeSlots(doctor.id, newSlot.date, newSlot.time, 3),
       );
+    const clash = await patientClash(patientId, newSlot.date, newSlot.time, appointmentId);
+    if (clash) return fail("PATIENT_BUSY", clashMessage(clash, newSlot.date, newSlot.time), await nearestFreeSlots(doctor.id, newSlot.date, newSlot.time, 3));
   }
 
   let summary: string;
@@ -278,7 +292,7 @@ export async function confirmProposal(patientId: string, proposalId: string): Pr
   let oldDoctorId: string | undefined;
   try {
     const { appt, action, message } = await db.transaction(async (tx) => {
-      const slotFail = async (code: "SLOT_TAKEN" | "INVALID", msg: string) =>
+      const slotFail = async (code: "SLOT_TAKEN" | "INVALID" | "PATIENT_BUSY", msg: string) =>
         new ConfirmAbort({ ok: false, code, message: msg, suggestions: await nearestFreeSlots(doctor.id, resolved.new!.date, resolved.new!.time, 3) });
 
       if (resolved.new) {
@@ -291,6 +305,8 @@ export async function confirmProposal(patientId: string, proposalId: string): Pr
       if (input.action === "BOOK") {
         if (await slotIsTaken(doctor.id, resolved.new!.date, resolved.new!.time))
           throw await slotFail("SLOT_TAKEN", `Sorry, ${formatSlotLong(resolved.new!.date, resolved.new!.time)} was just taken.`);
+        const clash = await patientClash(patientId, resolved.new!.date, resolved.new!.time);
+        if (clash) throw await slotFail("PATIENT_BUSY", clashMessage(clash, resolved.new!.date, resolved.new!.time));
         [row] = await tx
           .insert(appointments)
           .values({ patientId, doctorId: doctor.id, date: resolved.new!.date, time: resolved.new!.time, status: "BOOKED", reason: resolved.reason ?? null })
@@ -312,6 +328,8 @@ export async function confirmProposal(patientId: string, proposalId: string): Pr
         } else {
           if (await slotIsTaken(doctor.id, resolved.new!.date, resolved.new!.time, cur.id))
             throw await slotFail("SLOT_TAKEN", `Sorry, ${formatSlotLong(resolved.new!.date, resolved.new!.time)} was just taken.`);
+          const clash = await patientClash(patientId, resolved.new!.date, resolved.new!.time, cur.id);
+          if (clash) throw await slotFail("PATIENT_BUSY", clashMessage(clash, resolved.new!.date, resolved.new!.time));
           [row] = await tx
             .update(appointments)
             .set({ doctorId: doctor.id, date: resolved.new!.date, time: resolved.new!.time, updatedAt: new Date() })

@@ -147,14 +147,14 @@ export type ProposalResult =
   | { ok: true; card: ProposalCard }
   | {
       ok: false;
-      code: SlotIssue | "SLOT_TAKEN" | "NOT_FOUND" | "NOT_YOURS" | "NO_CHANGE" | "BAD_INPUT";
+      code: SlotIssue | "SLOT_TAKEN" | "PATIENT_BUSY" | "NOT_FOUND" | "NOT_YOURS" | "NO_CHANGE" | "BAD_INPUT";
       message: string;
       suggestions: SlotSuggestion[];
     };
 
 export type ConfirmResult =
   | { ok: true; message: string; appointment: AppointmentView }
-  | { ok: false; code: "SLOT_TAKEN" | "EXPIRED" | "NOT_FOUND" | "INVALID"; message: string; suggestions: SlotSuggestion[] };
+  | { ok: false; code: "SLOT_TAKEN" | "PATIENT_BUSY" | "EXPIRED" | "NOT_FOUND" | "INVALID"; message: string; suggestions: SlotSuggestion[] };
 
 /*
 SERVER SERVICE FUNCTIONS (backend owns src/server/appointments.ts). AI tools and API routes call ONLY these.

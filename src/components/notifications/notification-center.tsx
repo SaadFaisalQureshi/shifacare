@@ -141,14 +141,14 @@ export function NotificationCenter() {
   }
 
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className="notif-root relative">
       <button
         type="button"
         onClick={() => {
           unlockAudio();
           setOpen((o) => !o);
         }}
-        className="relative inline-flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="relative inline-flex size-11 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
         aria-expanded={open}
         aria-haspopup="dialog"
@@ -165,16 +165,16 @@ export function NotificationCenter() {
         <div
           role="dialog"
           aria-label="Notifications"
-          className="absolute right-0 z-50 mt-2 w-[min(92vw,380px)] overflow-hidden rounded-2xl border border-border bg-card text-left text-card-foreground shadow-xl"
+          className="notif-panel absolute right-0 z-50 mt-2 w-[min(92vw,380px)] overflow-hidden rounded-2xl border border-border bg-card text-left text-card-foreground shadow-xl"
         >
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <p className="font-semibold">Notifications</p>
-            <button type="button" onClick={markAll} disabled={!unread} className="inline-flex items-center gap-1 text-sm text-primary disabled:opacity-40">
+            <button type="button" onClick={markAll} disabled={!unread} className="notif-action inline-flex items-center gap-1 text-sm text-primary disabled:opacity-40">
               <CheckCheck className="size-4" aria-hidden /> Mark all read
             </button>
           </div>
 
-          <ul className="max-h-80 overflow-y-auto">
+          <ul className="notif-list max-h-80 overflow-y-auto">
             {items.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted-foreground">No notifications yet</li>}
             {items.map((n) => (
               <li key={n.id} className={`flex gap-3 border-b border-border/60 px-4 py-3 last:border-0 ${n.read ? "" : "bg-primary/5"}`}>
@@ -192,7 +192,7 @@ export function NotificationCenter() {
             {canSpeak && (
               <label className="flex items-center justify-between gap-2">
                 <span>Voice announcements</span>
-                <select value={mode} onChange={(e) => changeMode(e.target.value as VoiceMode)} className="rounded-md border border-border bg-background px-2 py-1">
+                <select value={mode} onChange={(e) => changeMode(e.target.value as VoiceMode)} className="notif-select rounded-md border border-border bg-background px-2 py-1">
                   {MODES.map((m) => (
                     <option key={m.value} value={m.value}>
                       {m.label}
@@ -205,18 +205,18 @@ export function NotificationCenter() {
               <p className="text-xs text-muted-foreground">No Urdu voice on this device, so Urdu is spoken as Roman Urdu.</p>
             )}
             <div className="flex items-center justify-between gap-2">
-              <button type="button" onClick={toggleSound} className="inline-flex items-center gap-1.5">
+              <button type="button" onClick={toggleSound} className="notif-action inline-flex items-center gap-1.5">
                 {sound ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}
                 Sound {sound ? "on" : "off"}
               </button>
               {perm === "default" && (
-                <button type="button" onClick={enableAlerts} className="rounded-full bg-primary px-3 py-1 text-primary-foreground">
+                <button type="button" onClick={enableAlerts} className="notif-action rounded-full bg-primary px-3 py-1 text-primary-foreground">
                   Enable desktop alerts
                 </button>
               )}
               {perm === "denied" && <span className="text-xs text-muted-foreground">Desktop alerts blocked in browser settings</span>}
               {(perm === "granted" || perm === "unsupported") && (
-                <button type="button" onClick={enableAlerts} className="text-primary">
+                <button type="button" onClick={enableAlerts} className="notif-action text-primary">
                   Test alert
                 </button>
               )}

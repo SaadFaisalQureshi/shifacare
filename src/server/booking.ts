@@ -8,7 +8,7 @@ import { db } from "@/db";
 import { appointments, changeLog, users } from "@/db/schema";
 import { checkSlotRules, clinicNow, formatSlotLong, getDoctor } from "@/lib/clinic";
 import type { DirectResult, SessionUser } from "@/lib/contracts";
-import { nearestFreeSlots, slotIsTaken, toView, type ApptRow } from "./appointments";
+import { clashMessage, nearestFreeSlots, patientClash, slotIsTaken, toView, type ApptRow } from "./appointments";
 import { ApiError } from "./http";
 import { announceAppointment } from "./notify";
 import { isUniqueViolation } from "./slots";
@@ -44,13 +44,15 @@ async function loadAppt(actor: SessionUser, id: string): Promise<ApptRow> {
   return a;
 }
 
-async function slotProblem(doctorId: string, date: string, time: string, excludeId?: string): Promise<Fail | null> {
+async function slotProblem(patientId: string, doctorId: string, date: string, time: string, excludeId?: string): Promise<Fail | null> {
   const doctor = getDoctor(doctorId);
   if (!doctor) return fail("UNKNOWN_DOCTOR", `Unknown doctor "${doctorId}".`);
   const rule = checkSlotRules(doctorId, date, time);
   if (rule) return fail(rule.issue, rule.message, await nearestFreeSlots(doctorId, date, time, 3));
   if (await slotIsTaken(doctorId, date, time, excludeId))
     return fail("SLOT_TAKEN", `${doctor.name} is already booked at ${formatSlotLong(date, time)}.`, await nearestFreeSlots(doctorId, date, time, 3));
+  const clash = await patientClash(patientId, date, time, excludeId);
+  if (clash) return fail("PATIENT_BUSY", clashMessage(clash, date, time), await nearestFreeSlots(doctorId, date, time, 3));
   return null;
 }
 
@@ -77,7 +79,7 @@ export async function directBook(actor: SessionUser, input: BookInput): Promise<
   if (actor.role === "DOCTOR" && input.doctorId !== actor.doctorId) throw new ApiError(403, "Doctors can only book into their own schedule");
   const name = await patientName(patientId);
   if (!name) return fail("NOT_FOUND", "Patient not found.");
-  const problem = await slotProblem(input.doctorId, input.date, input.time);
+  const problem = await slotProblem(patientId, input.doctorId, input.date, input.time);
   if (problem) return problem;
 
   try {
@@ -123,7 +125,7 @@ export async function directReschedule(
   const doctorId = input.doctorId ?? cur.doctorId;
   if (actor.role === "DOCTOR" && doctorId !== actor.doctorId) throw new ApiError(403, "Doctors can only move appointments within their own schedule");
   if (doctorId === cur.doctorId && input.date === cur.date && input.time === cur.time) return fail("NO_CHANGE", "That is the same slot.");
-  const problem = await slotProblem(doctorId, input.date, input.time, cur.id);
+  const problem = await slotProblem(cur.patientId, doctorId, input.date, input.time, cur.id);
   if (problem) return problem;
 
   try {
